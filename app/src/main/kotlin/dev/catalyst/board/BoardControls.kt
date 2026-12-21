@@ -3,6 +3,7 @@ package dev.catalyst.board
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -138,21 +140,11 @@ fun BoardHeader(onSearch: () -> Unit, onOverview: () -> Unit, modifier: Modifier
         modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(32.dp)) {
-            val scarlet = Color(0xfff45340)
-            val points = listOf(
-                Offset(size.width * .16f, size.height * .77f),
-                Offset(size.width * .37f, size.height * .16f),
-                Offset(size.width * .84f, size.height * .64f),
-            )
-            for (i in points.indices) {
-                drawLine(scarlet, points[i], points[(i + 1) % points.size], 2.5.dp.toPx())
-            }
-            for (point in points) {
-                drawCircle(scarlet, 5.3.dp.toPx(), point)
-                drawCircle(ink, 2.dp.toPx(), point)
-            }
-        }
+        Image(
+            painter = painterResource(R.drawable.ivory_fold),
+            contentDescription = null,
+            modifier = Modifier.size(32.dp),
+        )
         Text(
             "CATALYST",
             modifier = Modifier.weight(1f).padding(start = 9.dp).semantics { heading() },

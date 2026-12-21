@@ -1,4 +1,12 @@
-# Catalyst 1.0.0 testing
+# Catalyst testing
+
+## Version 1.0.1
+
+The signed update installed over 1.0.0 on the Pixel 7 emulator. Both release APKs use the same signing certificate. The new ivory fold was checked in the [board header](screenshots/connected.png), [Android app info](screenshots/launcher-icon.png) and the app drawer. The board was also checked at 320 dp with 150% text.
+
+All 8 unit tests and 12 Android tests passed. The Android suite took 45.72 seconds. Both APKs passed signature verification. Lint reported 0 errors and 14 warnings. No physical phone was tested.
+
+## Version 1.0.0 baseline
 
 Tested on a Pixel 7 Android 17 emulator (API 37, x86_64, 16 KB pages) with Android CLI, ADB, Gradle, Room and Compose UI tests. All performance and journey data was created for testing. A new install starts empty.
 

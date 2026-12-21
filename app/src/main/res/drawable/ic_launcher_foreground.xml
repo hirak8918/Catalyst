@@ -1,17 +1,6 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="54" android:rotation="-6">
-        <path android:fillColor="#73000000" android:pathData="M33,35h47v46h-47z"/>
-        <path android:fillColor="#FFE080" android:pathData="M30,31h48v46h-48z"/>
-        <path android:fillColor="#360E0800" android:pathData="M30,69l48,5v3h-48z"/>
-        <path android:pathData="M40,65L51,40L68,60Z"
-            android:strokeLineJoin="round" android:strokeWidth="3.25" android:strokeColor="#AC1C21"/>
-        <path android:fillColor="#721618"
-            android:pathData="M34,66a6,6 0,1 0,12 0a6,6 0,1 0,-12 0M45,41a6,6 0,1 0,12 0a6,6 0,1 0,-12 0M62,61a6,6 0,1 0,12 0a6,6 0,1 0,-12 0"/>
-        <path android:fillColor="#D8322F"
-            android:pathData="M34,64a6,6 0,1 0,12 0a6,6 0,1 0,-12 0M45,39a6,6 0,1 0,12 0a6,6 0,1 0,-12 0M62,59a6,6 0,1 0,12 0a6,6 0,1 0,-12 0"/>
-        <path android:fillColor="#FFF1BF"
-            android:pathData="M36.5,62a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M47.5,37a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M64.5,57a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0"/>
-    </group>
-</vector>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ivory_fold"
+    android:insetLeft="25%"
+    android:insetTop="27%"
+    android:insetRight="25%"
+    android:insetBottom="27%"/>

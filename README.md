@@ -10,11 +10,11 @@ An offline Android investigation board for your ideas. Pin notes on textured pap
   <img src="screenshots/search.png" width="32%" alt="Live title search">
 </p>
 
-[Browse all eight screenshots](screenshots/) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
+[Browse all nine screenshots](screenshots/) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
 
 ## Install
 
-On Android 8.0 or later, sign in to GitHub with repository access and download **Catalyst.apk** from the [latest release](https://github.com/hirak8918/Catalyst/releases/latest). Open the download, allow installation from that app if Android asks, then tap **Install**. You can turn the installation permission off again afterward.
+On Android 8.0 or later, [download Catalyst.apk](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk). Open the download, allow installation from that app if Android asks, then tap **Install**. You can turn the installation permission off again afterward.
 
 The debug APK is a separate installation with a separate board. Keep using the release APK for your own notes. To upgrade, install a new release over the existing app. Uninstalling or clearing app data removes the board. There is no account, cloud sync, tracking, or in-app backup.
 
