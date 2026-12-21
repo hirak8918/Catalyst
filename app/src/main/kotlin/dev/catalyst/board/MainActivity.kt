@@ -1,0 +1,137 @@
+package dev.catalyst.board
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
+        setContent {
+            val app = LocalContext.current.applicationContext
+            CatalystApp(viewModel { BoardViewModel(BoardStore(app), createSavedStateHandle()) })
+        }
+    }
+}
+
+@Composable
+fun CatalystApp(model: BoardViewModel) {
+    LifecycleResumeEffect(model) { onPauseOrDispose { model.flush() } }
+    CatalystTheme {
+        Box(Modifier.fillMaxSize()) {
+            BoardSurface()
+            val board = model.board
+            if (board != null) Workspace(model, board)
+            model.error?.let { message ->
+                AlertDialog(
+                    onDismissRequest = {},
+                    title = { Text("Board unavailable") },
+                    text = { Text(message) },
+                    confirmButton = { TextButton(onClick = model::retry) { Text("Retry") } },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Workspace(model: BoardViewModel, board: Board) {
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val source = model.source?.let { id -> board.ideas.find { it.id == id } }
+    val draft = model.draft
+    val covered = draft != null || searching
+    val density = LocalDensity.current.density
+    val haptics = LocalHapticFeedback.current
+
+    BackHandler(enabled = source != null && !covered) { model.finishConnecting() }
+    Column(
+        Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+            .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BoardHeader(onSearch = { searching = true }, onOverview = model::overview)
+        Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged {
+            model.viewport(it.width / density, it.height / density)
+        }) {
+            if (board.ideas.isEmpty()) {
+                EmptyBoard()
+            } else {
+                InvestigationBoard(
+                    board, source?.id, model.action, model::camera, model::move,
+                    onTap = { id ->
+                        val before = model.board?.links
+                        model.tap(id)
+                        if (before !== model.board?.links) {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    onHandled = model::handled,
+                )
+            }
+        }
+        val bottom = Modifier.padding(top = 8.dp, bottom = 16.dp)
+        if (source == null) AddIdea(model::add, bottom)
+        else ConnectBar(source, model::finishConnecting, bottom)
+    }
+
+    if (draft != null) key(draft.id) {
+        val linked = remember(board.ideas, board.links, draft.id) {
+            board.ideas.filter { it.id != draft.id && Link.between(it.id, draft.id) in board.links }
+        }
+        IdeaEditor(
+            idea = draft,
+            isNew = model.isNew,
+            linked = linked,
+            onChange = model::change,
+            onClose = model::closeEditor,
+            onDelete = model::delete,
+            onConnect = model::startConnecting,
+            onRemove = model::removeLink,
+            onOpen = model::tap,
+        )
+    }
+    if (searching) {
+        IdeaSearch(board.ideas, onClose = { searching = false }, onPick = {
+            searching = false
+            model.locate(it)
+        })
+    }
+}

@@ -1,0 +1,47 @@
+# Catalyst 1.0.0 testing
+
+Tested on a Pixel 7 Android 17 emulator (API 37, x86_64, 16 KB pages) with Android CLI, ADB, Gradle, Room and Compose UI tests. All performance and journey data was created for testing. A new install starts empty.
+
+**Final result** — 8 local tests passed, 12 Android tests passed in 33.07 seconds, and both APK signatures verified. Debug and release builds completed. Android Lint reported 0 errors and 14 warnings, covering available dependency updates, the adaptive icon folder qualifier and legacy backup configuration. App backups are disabled.
+
+## Journeys
+
+| Check | Observed result |
+| --- | --- |
+| First launch | Passed. The signed release opened on the [empty board](screenshots/empty.png). Add Idea focused the title and opened the keyboard. |
+| Capture | Passed. Created [five papers](screenshots/populated.png), tested every color, title only, body only, emoji and a 5,200-character multiline body. Blank input disabled Done. |
+| Editing | Passed. A second database connection verified autosave before Done. Rapid revisions survived closing and reopening. A 513-character title was rejected. |
+| Movement | Passed. Panning over paper did not open it. Off-center two-finger zoom preserved the focal point. Long presses moved two connected papers at half zoom while ignoring a second finger. Overview and stacked results were checked. |
+| Connections | Passed. Created a triangle, tried self and duplicate links, removed one thread and moved papers. Checked [connection mode](screenshots/connection-mode.png) and [eight threads](screenshots/connected.png) visually. |
+| Search | Passed. Partial mixed-case title, no matches, body-only exclusion, [live matches](screenshots/search.png), navigation, [highlight](screenshots/zoomed-in.png) and reopening the result. |
+| Persistence | Passed. After moving papers, zooming and panning, force-stop and cold launch retained all five paper positions by title, the text and four links on the central idea. Room separately verified all fields and links. Background process termination restored a draft with a new process ID. |
+| Delete | Passed. Cancel kept the idea. Confirmation removed its threads and kept the unrelated pair. The release build also saved, reopened and deleted a temporary note. |
+| Layout and input | Passed on the emulator. Rotated the open [editor](screenshots/editor.png), used Back and Home, checked the board and editor at 320 dp width with 150% text and restored the emulator defaults. Room round-tripped 200,000 Unicode characters. |
+| Visual QA | Reviewed all eight screenshots. Replaced the translucent editor background to prevent underlying text showing through. Verified paper legibility and pin alignment in the [wide view](screenshots/zoomed-out.png). |
+
+## Performance
+
+The GPU-accelerated run used 3,584 MB of emulator RAM. The board test drove 60 camera changes per size after 10 warm-up frames. The Room test used separate connected datasets. Load time is the median of nine warm reads. Search time is the median of 101 in-memory title filters.
+
+| Ideas | Drawn links | Updates/s | 95th percentile interval | Used JVM heap | Stored links | Load | Search |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 13 | 60.0 | 16.7 ms | 6 MiB | 17 | 1.40 ms | 0.07 ms |
+| 50 | 85 | 60.0 | 16.7 ms | 7 MiB | 97 | 2.11 ms | 0.12 ms |
+| 100 | 179 | 60.0 | 16.7 ms | 8 MiB | 197 | 2.29 ms | 0.22 ms |
+| 500 | 954 | 50.7 | 33.3 ms | 9 MiB | 997 | 3.67 ms | 0.90 ms |
+
+**Failures and limits.** Android's low-memory killer terminated early test processes, including the original 2 GB stress run and attempts during emulator startup. Dense overviews now draw miniature papers together on one canvas. After startup settled, the revised stress test passed with 2 GB and software rendering at 28.6, 26.7, 37.5 and 29.0 updates/s respectively. The complete suite then passed on the accelerated emulator. The 500-paper overview fell short of 60 updates/s. These are short debug-build measurements of camera update timing and heap snapshots. They cannot establish sustained GPU frame rates or long-term memory usage.
+
+No physical phone, older Android version or live TalkBack session was tested. Automated accessibility checks exercised labels and selecting small papers. Notes are local to the installation. Keep the signing key for upgrades.
+
+## Repeat the checks
+
+Use an isolated emulator for instrumentation. The tests use their own data stores. The manual spot checks used `android run`, `android layout --flat`, `android input`, `android screen capture`, ADB gestures, `am kill` and `am force-stop`.
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:lintDebug
+adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument --user 0 -w dev.catalyst.board.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb logcat -d -s CatalystPerf:I
+```
