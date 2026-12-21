@@ -1,0 +1,18 @@
+<svg viewBox="0 0 190 116" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#1d2628" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+ <defs>
+  <pattern id="shade" width="3" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(34)"><path d="M0 0v5" stroke-width="3.7"/></pattern>
+  <filter id="pen" x="-10%" width="120%" y="-10%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".095" numOctaves="3" result="a"/><feDisplacementMap in="SourceGraphic" in2="a" scale="2.1"/></filter>
+  <g id="reel"><circle r="10"/><path d="M0-9v3M0 6v3M-8-4l3 2M8 4 5 2m3-6L5-2M-8 4l3-2" stroke-width="3.5"/></g>
+ </defs>
+ <g filter="url(#pen)">
+  <path d="M13 10 175 8q6 0 6 7l2 84q0 8-5 8L16 110q-7 0-7-8L7 16q0-6 6-6Z" fill="url(#shade)" stroke-width="3"/>
+  <path d="M11 6 171 4q6 0 6 6l2 86q0 7-6 7L12 105q-6 0-6-8L5 13q0-7 6-7Z" fill="#b7d2da" stroke-width="3"/>
+  <path d="M17 16l149-2 1 60L18 76Z"/>
+  <path d="M18 35l148-2m-145 2 144-2 1 38-147 3Z" fill="url(#shade)"/>
+  <path d="M56 39h73c18 0 19 27 0 27l-73 1c-19 0-19-28 0-28Z" fill="#b7d2da" stroke-width="3"/>
+  <use href="#reel" x="55" y="53"/><use href="#reel" x="129" y="52"/>
+  <path d="M74 48h36v10H74Z M80 48v10m24-10v10M30 100l9-19 108-2 9 22M22 31l4-11 5 11m-7-4h5M37 22l100-2m-99 9 99-2m9-7h15m-15 4h15m-15 4h10"/>
+  <circle cx="52" cy="94" r="3"/><circle cx="134" cy="93" r="3"/>
+  <path d="M63 88h9v8h-9Zm50-1h9v8h-9ZM11 11h1m157-1h1M12 98h1m158-1h1" stroke-width="3"/>
+ </g>
+</svg>

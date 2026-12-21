@@ -2,6 +2,8 @@
 
 Capture an idea. Connect the dots.
 
+[Visit the Catalyst website](https://hirak8918.github.io/Catalyst/) · [Download the Android APK](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk)
+
 An offline Android investigation board for your ideas. Pin notes on textured paper, rearrange them, and follow the red threads between them. Catalyst opens directly to your own board. The examples below were created on a test emulator.
 
 <p>
