@@ -8,15 +8,15 @@
   <meta name="theme-color" content="#f7f3e8">
   <meta property="og:title" content="Catalyst — Capture an idea. Connect the dots.">
   <meta property="og:description" content="An offline idea board for Android. Pin notes and tie your thoughts together with red thread.">
-  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/cover.jpg">
-  <meta property="og:image:alt" content="Catalyst and its collection of paper notes linked by red thread">
+  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/catalyst-android.jpg">
+  <meta property="og:image:alt" content="Catalyst for Android showing the connected board and the note editor">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/ttf" href="assets/anton.ttf" crossorigin>
   <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="style.css">
-  <script src="site.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="site.js?v=2" defer></script>
 </head>
 <body id="top">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -52,46 +52,13 @@
           </div>
           <div class="spec">Android 8.0+ <b>·</b> <a href="https://github.com/hirak8918/Catalyst/releases/latest">v1.0.1</a> <b>·</b> 8.3 MB</div>
         </div>
-        <div class="board" role="group" aria-label="Interactive example of a board for a radio show">
-          <svg class="threads" viewBox="0 0 600 560" aria-hidden="true">
-            <path data-link="01" data-bend="1 -24.5" d="M163 66Q313.5 42 462 67"/>
-            <path data-link="02" data-bend="-9 -3.5" d="M163 66Q140 200 135 341"/>
-            <path data-link="03" data-bend="-1.5 -7" d="M163 66Q276 198.5 392 345"/>
-            <path data-link="13" data-bend="6.5 -8.5" d="M462 67Q433.5 197.5 392 345"/>
-            <path data-link="23" data-bend="-3.5 -11.5" d="M135 341Q260 331.5 392 345"/>
-          </svg>
-          <div class="paper radio" style="--x:163;--y:66;--angle:-7deg" role="group" aria-label="Night radio sketch">
-            <div class="sheet">
-              <strong>Night radio</strong>
-              <img src="assets/radio.svg" width="200" height="118" alt="A sketch of a portable radio">
-            </div>
-            <span class="pin"></span>
-          </div>
-          <div class="paper photo" style="--x:462;--y:67;--angle:8deg" role="group" aria-label="Last train photograph">
-            <div class="sheet">
-              <img src="assets/train.webp" width="640" height="640" alt="A late train pulling into a rainy station">
-              <span>Last train, 11:50 pm</span>
-            </div>
-            <span class="pin"></span>
-          </div>
-          <div class="paper memo" style="--x:135;--y:341;--angle:6deg" role="group" aria-label="Recording idea">
-            <div class="sheet">
-              <span>What does the<br>city sound like<br>after <em>midnight?</em></span>
-            </div>
-            <span class="pin"></span>
-          </div>
-          <div class="paper tape" style="--x:392;--y:345;--angle:-5deg" role="group" aria-label="Field tapes sketch">
-            <div class="sheet">
-              <img src="assets/cassette.svg" width="186" height="112" alt="A hand-drawn cassette">
-              <strong>Field tapes</strong>
-            </div>
-            <span class="pin"></span>
-          </div>
-          <div class="hint" hidden>Drag a note
-            <svg viewBox="0 0 75 65" aria-hidden="true"><path d="M72 3C69 40 42 57 7 51M19 41 5 51l12 11"/></svg>
-          </div>
-          <button class="reset" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset board</button>
-          <span class="sr" id="instructions">Use arrow keys to move a note. Press Escape to restore its position.</span>
+        <div class="screens">
+          <a class="preview" href="assets/connected.webp" aria-label="Enlarge the board screenshot">
+            <img src="assets/connected.webp" width="720" height="1600" fetchpriority="high" alt="Five ideas linked with red threads on the Catalyst board">
+          </a>
+          <a class="preview" href="assets/editor.webp" aria-label="Enlarge the note editor screenshot">
+            <img src="assets/editor.webp" width="720" height="1600" alt="Editing Night radio with a choice of five paper colors and a list of linked notes">
+          </a>
         </div>
       </div>
     </section>
@@ -103,7 +70,7 @@
     </ul>
     <section class="tour wrap" id="tour" aria-labelledby="tour-title">
       <div class="viewer">
-        <figure><a id="full" href="assets/connected.webp" aria-label="Enlarge screenshot"><img id="screen" loading="lazy" src="assets/connected.webp" width="720" height="1600" alt="The Night radio board with five notes and eight red threads"></a></figure>
+        <figure><a id="full" class="preview" href="assets/zoomed-in.webp" aria-label="Enlarge screenshot"><img id="screen" loading="lazy" src="assets/zoomed-in.webp" width="720" height="1600" alt="The board zoomed in on Night radio and its red threads"></a></figure>
         <div class="paging" hidden>
           <button id="previous" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
           <span id="count" aria-live="polite"></span>
@@ -113,7 +80,7 @@
       <div class="tour-copy">
         <h2 id="tour-title">How it works</h2>
         <div class="steps">
-          <details open data-image="connected" data-alt="The Night radio board with five notes and eight red threads">
+          <details open data-image="zoomed-in" data-alt="The board zoomed in on Night radio and its red threads">
             <summary>Arrange your board</summary>
             <p>Hold a note to lift it, then drag it into place. Pinch to zoom or tap the frame icon to bring every idea back into view.</p>
           </details>
@@ -145,7 +112,7 @@
           </ol>
           <a class="primary" href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk"><svg aria-hidden="true"><use href="#download"/></svg>Download APK</a>
         </div>
-        <figure class="qr"><span class="pin"></span><img loading="lazy" src="assets/install.svg" alt="QR code for the same Android APK download" width="232" height="232"><figcaption>Scan with your phone</figcaption></figure>
+        <figure class="qr"><img loading="lazy" src="assets/install.svg" alt="QR code for the same Android APK download" width="232" height="232"><figcaption>Scan with your phone</figcaption></figure>
       </div>
     </section>
     <section id="faq" class="wrap faq" aria-labelledby="faq-title">
@@ -154,7 +121,7 @@
         <details><summary>Is Catalyst free?</summary><p>Yes. There are no ads or subscriptions. The <a href="https://github.com/hirak8918/Catalyst">source code</a> is available under the MIT license.</p></details>
         <details><summary>Where are my notes stored?</summary><p>Your notes and connections stay on your phone. There’s no cloud backup or sync. Uninstalling Catalyst or clearing its storage deletes the board.</p></details>
         <details><summary>How do I update without losing my board?</summary><p>Keep Catalyst installed. Download the latest <a href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk">release APK</a>, open it, and tap Update. The debug build uses a separate board.</p></details>
-        <details><summary>Can I use Catalyst on iPhone or desktop?</summary><p>Catalyst runs on Android only. You can try dragging the paper notes at the top of this page in your browser. This web demo resets on reload.</p></details>
+        <details><summary>Can I use Catalyst on iPhone or desktop?</summary><p>Catalyst runs on Android 8.0 and later. There’s no iPhone or desktop version.</p></details>
       </div>
     </section>
   </main>
