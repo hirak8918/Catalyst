@@ -21,16 +21,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
@@ -48,6 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal enum class Mark(val commands: String) {
+    Photo("M3 4H21V20H3Z M3 16L8 11L13 16L16 13L21 18 M17 9A1.5 1.5 0 1 1 14 9A1.5 1.5 0 1 1 17 9"),
+    Mic("M9 5A3 3 0 0 1 15 5V11A3 3 0 0 1 9 11Z M5 10V11A7 7 0 0 0 19 11V10 M12 18V22"),
+    Play("M6 4L20 12L6 20Z"),
+    Stop("M5 5H19V19H5Z"),
+    Menu("M4 7H20M4 12H20M4 17H20"),
+    Cluster("M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z"),
     Search("M17 10.5 A6.5 6.5 0 1 1 4 10.5 A6.5 6.5 0 1 1 17 10.5 M15 15L21 21"),
     Fit("M3 9V4H8 M16 4H21V9 M21 15V20H16 M8 20H3V15 M8 9H16V15H8Z"),
     Plus("M4 12H20 M12 4V20"),
@@ -110,59 +112,52 @@ internal fun LabelButton(
     onClick: () -> Unit,
     mark: Mark? = null,
     enabled: Boolean = true,
-    color: Color = yellow,
+    color: Color = cream,
     foreground: Color = ink,
     large: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(50)
     Row(
         Modifier
             .testTag(tag)
             .heightIn(min = if (large) 58.dp else 48.dp)
             .action(onClick, enabled)
-            .drawBehind {
-                drawRoundRect(Color(0x99000000), Offset(2.dp.toPx(), 4.dp.toPx()), size, CornerRadius(4.dp.toPx()))
-            }
             .background(color, shape)
-            .border(1.dp, if (large) cream.copy(.6f) else ink.copy(.2f), shape)
+            .border(1.dp, ink.copy(.12f), shape)
             .padding(horizontal = if (large) 28.dp else 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (large) 10.dp else 6.dp),
     ) {
         if (mark != null) Symbol(mark, foreground, if (large) 25.dp else 20.dp)
-        Text(label, color = foreground, fontFamily = typewriter, fontSize = if (large) 20.sp else 16.sp)
+        Text(label, color = foreground, fontFamily = titleFace, fontSize = if (large) 18.sp else 16.sp)
     }
 }
 
 @Composable
-fun BoardHeader(onSearch: () -> Unit, onOverview: () -> Unit, modifier: Modifier = Modifier) {
+fun BoardHeader(onSearch: () -> Unit, onOverview: () -> Unit, onMenu: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().background(field).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(R.drawable.ivory_fold),
-            contentDescription = null,
-            modifier = Modifier.size(32.dp),
-        )
+        Image(painterResource(R.drawable.ivory_fold), null, Modifier.size(26.dp), colorFilter = ColorFilter.tint(ink))
         Text(
             "CATALYST",
-            modifier = Modifier.weight(1f).padding(start = 9.dp).semantics { heading() },
-            color = cream,
+            modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { heading() },
+            color = ink,
             fontFamily = headline,
-            fontSize = with(LocalDensity.current) { 30.dp.toSp() },
-            letterSpacing = 1.sp,
+            fontSize = with(LocalDensity.current) { 23.dp.toSp() },
             maxLines = 1,
         )
-        MarkButton(Mark.Fit, "Board overview", "overview", onOverview)
-        MarkButton(Mark.Search, "Search ideas", "search", onSearch)
+        MarkButton(Mark.Fit, "Board overview", "overview", onOverview, ink)
+        MarkButton(Mark.Search, "Search ideas", "search", onSearch, ink)
+        MarkButton(Mark.Menu, "Board and files", "menu", onMenu, ink)
     }
 }
 
 @Composable
 fun AddIdea(onAdd: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        LabelButton("Add Idea", "add", onAdd, mark = Mark.Plus, large = true)
+        LabelButton("Add idea", "add", onAdd, mark = Mark.Plus, color = ink, foreground = cream, large = true)
     }
 }
 
@@ -176,9 +171,9 @@ fun ConnectBar(source: Idea, onFinish: () -> Unit, modifier: Modifier = Modifier
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                source.title.ifBlank { source.body }.take(80),
+                source.displayName.take(80),
                 color = ink,
-                fontFamily = typewriter,
+                fontFamily = titleFace,
                 fontSize = 17.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -191,58 +186,16 @@ fun ConnectBar(source: Idea, onFinish: () -> Unit, modifier: Modifier = Modifier
 
 @Composable
 fun EmptyBoard(modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val compact = maxHeight < 255.dp
-        val showSketch = maxHeight >= 158.dp
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+            Modifier.verticalScroll(rememberScrollState()).background(field, RoundedCornerShape(24.dp)).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (showSketch) EmptySketch(if (compact) 122.dp else 230.dp)
-            Text(
-                "Every investigation\nstarts with one idea.",
-                color = cream,
-                fontFamily = typewriter,
-                fontSize = 20.sp,
-                lineHeight = 26.sp,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptySketch(width: Dp) {
-    Canvas(Modifier.width(width).aspectRatio(230f / 142f)) {
-        scale(size.width / 230f, pivot = Offset.Zero) {
-            val thread = Color(0xffe64236)
-            val corners = listOf(Offset(52f, 37f), Offset(167f, 20f), Offset(132f, 88f))
-            val papers = listOf(paperColors[0], paperColors[3], cream)
-            for (i in corners.indices) {
-                val pin = corners[i]
-                rotate(listOf(-11f, 9f, -4f)[i], pin) {
-                    val origin = pin - Offset(37f, 11f)
-                    val sheet = Size(74f, 63f)
-                    drawRect(Color(0x55000000), origin + Offset(3f, 5f), sheet)
-                    drawRect(papers[i], origin, sheet)
-                    for (j in 0..2) {
-                        val start = origin + Offset(10f, 26f + j * 9)
-                        val end = start + Offset(if (j == 2) 34f else 51f, 0f)
-                        drawLine(ink.copy(.38f), start, end, if (j == 0) 3.5f else 2f)
-                    }
-                }
-            }
-            for (i in corners.indices) {
-                val from = corners[i]
-                val to = corners[(i + 1) % corners.size]
-                val path = Path().apply {
-                    moveTo(from.x, from.y)
-                    quadraticTo((from.x + to.x) / 2, (from.y + to.y) / 2 + 7f, to.x, to.y)
-                }
-                drawPath(path, thread, style = Stroke(2.6f))
-            }
-            for (pin in corners) drawPin(pin, 5.8f)
+            Text("01", color = red, fontFamily = headline, fontSize = 74.sp, lineHeight = 76.sp)
+            Text("Your first idea", color = ink, fontFamily = titleFace, fontSize = 30.sp, textAlign = TextAlign.Center)
+            Text("Write a thought, pin a photo or\nrecord a voice note.", color = ink.copy(.7f),
+                fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
         }
     }
 }

@@ -37,7 +37,7 @@ internal fun Miniatures(
     val title = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ink.toArgb()
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
     }
     Canvas(Modifier.fillMaxSize()) {
@@ -55,9 +55,8 @@ internal fun Miniatures(
                     drawRect(red, top, paper, style = Stroke(9f * unit))
                 }
                 drawRect(paperColors[idea.color], top, paper)
-                drawCircle(red, 8 * unit, Offset(mid.x, top.y + PIN_Y * unit))
                 if (cam.zoom >= .18f) {
-                    val text = idea.title.ifBlank { idea.body }
+                    val text = idea.displayName
                     val end = title.breakText(text, 0, minOf(text.length, 18), true, paper.width - 24 * unit, null)
                     drawContext.canvas.nativeCanvas.drawText(
                         text, 0, end, top.x + 12 * unit, top.y + 45 * unit, title,

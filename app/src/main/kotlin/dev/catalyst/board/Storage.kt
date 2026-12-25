@@ -1,6 +1,7 @@
 package dev.catalyst.board
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -17,8 +18,12 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.withTransaction
 import java.io.Closeable
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // Keep even a full note of multibyte text within Android's SQLite cursor window.
+const val MAX_CLUSTER = 60
 const val MAX_TITLE = 512
 const val MAX_BODY = 200_000
 
@@ -33,7 +38,15 @@ data class Idea(
     val rotation: Float,
     val createdAt: Long,
     val updatedAt: Long,
+    val photo: String? = null,
+    val voice: String? = null,
+    val cluster: String? = null,
 )
+
+internal val Idea.hasContent get() = title.isNotBlank() || body.isNotBlank() || photo != null || voice != null
+internal val Idea.displayName get() = title.ifBlank {
+    body.take(100).ifBlank { if (photo != null) "Photo" else "Voice note" }
+}
 
 @Entity(
     tableName = "links",
@@ -94,6 +107,9 @@ internal interface BoardDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun connect(link: Link)
 
+    @Query("DELETE FROM ideas")
+    suspend fun clear()
+
     @Delete
     suspend fun disconnect(link: Link)
 
@@ -101,12 +117,14 @@ internal interface BoardDao {
     suspend fun saveViewport(viewport: Viewport)
 }
 
-@Database(entities = [Idea::class, Link::class, Viewport::class], version = 1)
+@Database(entities = [Idea::class, Link::class, Viewport::class], version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)])
 internal abstract class CatalystDatabase : RoomDatabase() {
     abstract fun boardDao(): BoardDao
 }
 
 class BoardStore(context: Context, name: String = "catalyst.db") : Closeable {
+    private val media = if (name == "catalyst.db") File(context.filesDir, "media") else null
     private val db = Room.databaseBuilder(context.applicationContext, CatalystDatabase::class.java, name).build()
     private val dao = db.boardDao()
 
@@ -115,7 +133,8 @@ class BoardStore(context: Context, name: String = "catalyst.db") : Closeable {
     }
 
     suspend fun save(idea: Idea) {
-        require(idea.title.isNotBlank() || idea.body.isNotBlank())
+        require(idea.hasContent && idea.color in paperColors.indices)
+        require(idea.cluster == null || (idea.cluster.isNotBlank() && idea.cluster.length <= MAX_CLUSTER))
         require(idea.title.length <= MAX_TITLE && idea.body.length <= MAX_BODY)
         require(idea.x.isFinite() && idea.y.isFinite() && idea.rotation.isFinite())
         dao.save(idea)
@@ -133,6 +152,22 @@ class BoardStore(context: Context, name: String = "catalyst.db") : Closeable {
     suspend fun saveCamera(camera: Camera) {
         require(camera.x.isFinite() && camera.y.isFinite() && camera.zoom.isFinite() && camera.zoom > 0)
         dao.saveViewport(Viewport(camera))
+    }
+
+    suspend fun replace(board: Board) = db.withTransaction {
+        dao.clear()
+        board.ideas.forEach { save(it) }
+        board.links.forEach { connect(it) }
+        saveCamera(board.camera)
+    }
+
+    // Only sweep after loading committed data. A grace period protects imports in progress.
+    internal suspend fun cleanMedia(board: Board) = withContext(Dispatchers.IO) {
+        val used = board.ideas.flatMap { listOfNotNull(it.photo, it.voice) }.toSet()
+        val cutoff = System.currentTimeMillis() - 86_400_000L
+        media?.listFiles()?.forEach {
+            if (it.name !in used && it.lastModified() < cutoff && it.isFile) it.delete()
+        }
     }
 
     override fun close() = db.close()

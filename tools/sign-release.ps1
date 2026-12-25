@@ -3,6 +3,7 @@
 param(
     [string] $Sdk = "$env:LOCALAPPDATA\Android\Sdk",
     [string] $KeyDirectory = "$HOME\.android\catalyst-release",
+    [string] $OutputDirectory = "",
     [switch] $CreateKey
 )
 $ErrorActionPreference = "Stop"
@@ -11,7 +12,7 @@ $key = Join-Path $KeyDirectory 'catalyst.p12'
 $passwordFile = Join-Path $KeyDirectory 'password.dpapi'
 $signer = Join-Path $Sdk 'build-tools\37.0.0\apksigner.bat'
 $unsigned = Join-Path $root 'app\build\outputs\apk\release\app-release-unsigned.apk'
-$out = Join-Path $root 'dist'
+$out = if ($OutputDirectory) { $OutputDirectory } else { Join-Path $root 'dist' }
 $apk = Join-Path $out 'Catalyst.apk'
 if (!(Test-Path -LiteralPath $unsigned)) { throw 'Build the release APK first.' }
 if (!(Test-Path -LiteralPath $signer)) { throw 'Install Android SDK Build Tools 37.0.0.' }

@@ -7,7 +7,7 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-data class BoardAction(val sequence: Long, val targetId: Long?, val targetZoom: Float? = null)
+data class BoardAction(val sequence: Long, val targetId: Long?, val targetZoom: Float? = null, val cluster: String? = null)
 
 internal const val PAPER_WIDTH = 170f
 internal const val PAPER_HEIGHT = 150f
@@ -51,10 +51,12 @@ internal fun BoardAction.destination(ideas: List<Idea>, viewport: Size): Camera?
         val scale = targetZoom ?: minOf(1.55f, width / w, height / h)
         return Camera(idea.x, idea.y, scale.coerceIn(.001f, MAX_ZOOM))
     }
-    val left = ideas.minOf { it.x }
-    val top = ideas.minOf { it.y }
-    val right = ideas.maxOf { it.x }
-    val bottom = ideas.maxOf { it.y }
-    val zoom = minOf(1.25f, width / (right - left + w), height / (bottom - top + h))
+    val group = if (cluster == null) ideas else ideas.filter { it.cluster == cluster }.ifEmpty { return null }
+    val left = group.minOf { it.x }
+    val top = group.minOf { it.y }
+    val right = group.maxOf { it.x }
+    val bottom = group.maxOf { it.y }
+    val pad = if (group.any { it.cluster != null }) 60f else 0f
+    val zoom = minOf(1.25f, width / (right - left + w + pad), height / (bottom - top + h + pad))
     return Camera((left + right) / 2, (top + bottom) / 2, zoom)
 }

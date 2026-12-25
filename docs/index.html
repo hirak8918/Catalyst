@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Catalyst — A visual idea board for Android</title>
-  <meta name="description" content="Capture ideas on colored paper, arrange them on a board and connect them with red thread. A free, open-source Android app that works offline.">
+  <meta name="description" content="Capture text, photos, voice notes and links on a visual Android board. A free, open-source Android app that works offline.">
   <meta name="theme-color" content="#f7f3e8">
   <meta property="og:title" content="Catalyst — Capture an idea. Connect the dots.">
-  <meta property="og:description" content="An offline idea board for Android. Pin notes and tie your thoughts together with red thread.">
-  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/catalyst-android.jpg">
+  <meta property="og:description" content="Save ideas, photos and voice notes on Android. Group them into clusters and connect them on a zoomable board.">
+  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/catalyst-android.jpg?v=1.1.0">
   <meta property="og:image:alt" content="Catalyst for Android showing the connected board and the note editor">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
@@ -45,19 +45,19 @@
       <div class="wrap split">
         <div class="pitch">
           <h1 id="headline">Capture an idea.<br>Connect the <span>dots.<svg viewBox="0 0 190 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 15Q71 -1 187 6Q99 7 20 18M24 14Q115 5 173 12"/></svg></span></h1>
-          <p>Catalyst is a visual idea board for Android. Pin your notes, move them around, and link related ideas with red thread.</p>
+          <p>Catalyst is a visual idea board for Android. Capture a thought, pin a photo or record a voice note. Draw connections when you’re ready.</p>
           <div class="actions">
             <a class="primary" href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk"><svg aria-hidden="true"><use href="#download"/></svg>Download APK</a>
             <a class="inline" href="#tour">See how it works<svg aria-hidden="true"><use href="#arrow"/></svg></a>
           </div>
-          <div class="spec">Android 8.0+ <b>·</b> <a href="https://github.com/hirak8918/Catalyst/releases/latest">v1.0.1</a> <b>·</b> 8.3 MB</div>
+          <div class="spec">Android 8.0+ <b>·</b> <a href="https://github.com/hirak8918/Catalyst/releases/latest">v1.1.0</a> <b>·</b> 8.8 MB</div>
         </div>
         <div class="screens">
           <a class="preview" href="assets/connected.webp" aria-label="Enlarge the board screenshot">
             <img src="assets/connected.webp" width="720" height="1600" fetchpriority="high" alt="Five ideas linked with red threads on the Catalyst board">
           </a>
           <a class="preview" href="assets/editor.webp" aria-label="Enlarge the note editor screenshot">
-            <img src="assets/editor.webp" width="720" height="1600" alt="Editing Night radio with a choice of five paper colors and a list of linked notes">
+            <img src="assets/editor.webp" width="720" height="1600" alt="The Field studies editor with photo, voice note and cluster controls">
           </a>
         </div>
       </div>
@@ -70,7 +70,7 @@
     </ul>
     <section class="tour wrap" id="tour" aria-labelledby="tour-title">
       <div class="viewer">
-        <figure><a id="full" class="preview" href="assets/zoomed-in.webp" aria-label="Enlarge screenshot"><img id="screen" loading="lazy" src="assets/zoomed-in.webp" width="720" height="1600" alt="The board zoomed in on Night radio and its red threads"></a></figure>
+        <figure><a id="full" class="preview" href="assets/editor.webp" aria-label="Enlarge screenshot"><img id="screen" loading="lazy" src="assets/editor.webp" width="720" height="1600" alt="The Field studies editor with photo, voice note and cluster controls"></a></figure>
         <div class="paging" hidden>
           <button id="previous" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
           <span id="count" aria-live="polite"></span>
@@ -80,21 +80,25 @@
       <div class="tour-copy">
         <h2 id="tour-title">How it works</h2>
         <div class="steps">
-          <details open data-image="zoomed-in" data-alt="The board zoomed in on Night radio and its red threads">
-            <summary>Arrange your board</summary>
-            <p>Hold a note to lift it, then drag it into place. Pinch to zoom or tap the frame icon to bring every idea back into view.</p>
+          <details open data-image="editor" data-alt="The Field studies editor with photo, voice note and cluster controls">
+            <summary>Save a thought or photo</summary>
+            <p>Tap Add idea. Type a few words or choose Photo to pin an image from your phone. Your changes save automatically.</p>
           </details>
-          <details data-image="editor" data-alt="A yellow paper note with the idea editor and five color swatches">
-            <summary>Pin a thought</summary>
-            <p>Tap Add Idea, jot down a title or a few lines, and pick a paper color. Catalyst saves your edits as you go.</p>
+          <details data-image="recording" data-alt="Voice recording with a timer and options to discard or save the clip">
+            <summary>Record a voice note</summary>
+            <p>Tap Voice note and allow microphone access. Record for up to 30 minutes, then tap Stop &amp; save. You can play it from the idea later.</p>
           </details>
-          <details data-image="connection-mode" data-alt="Field tapes selected for linking to multiple notes">
-            <summary>Connect the dots</summary>
-            <p>Open a note and choose Connect. Tap the ideas that belong together. The red threads follow your notes as you move them.</p>
+          <details data-image="link-preview" data-alt="Link preview showing the Catalyst website title and description">
+            <summary>Preview a link</summary>
+            <p>Paste a web address into a note to see the domain offline. Tap Load preview to request a title and description from a supported HTTPS site.</p>
           </details>
-          <details data-image="search" data-alt="Search results for night, including Night radio and Night walks">
-            <summary>Find an idea again</summary>
-            <p>Type part of a title in search. Tap a result and the board zooms to that note, even if it was hidden under another one.</p>
+          <details data-image="connected" data-alt="Five connected ideas with two grouped in the Identity cluster">
+            <summary>Group and connect ideas</summary>
+            <p>Open an idea and choose Add to cluster to group related notes. Choose Connect to link cards. Hold and drag a card to move it, or pinch to zoom.</p>
+          </details>
+          <details data-image="board-menu" data-alt="Board menu showing cluster navigation, PNG export, backup and restore">
+            <summary>Export or back up your board</summary>
+            <p>Open the board menu to export a PNG for sharing. Choose Back up board for a ZIP with the full notes, photos and audio. Restoring a backup replaces the current board.</p>
           </details>
         </div>
         <a class="inline" href="https://github.com/hirak8918/Catalyst/tree/main/screenshots">All screenshots<svg aria-hidden="true"><use href="#external"/></svg></a>
@@ -119,7 +123,7 @@
       <h2 id="faq-title">FAQ</h2>
       <div>
         <details><summary>Is Catalyst free?</summary><p>Yes. There are no ads or subscriptions. The <a href="https://github.com/hirak8918/Catalyst">source code</a> is available under the MIT license.</p></details>
-        <details><summary>Where are my notes stored?</summary><p>Your notes and connections stay on your phone. There’s no cloud backup or sync. Uninstalling Catalyst or clearing its storage deletes the board.</p></details>
+        <details><summary>Where are my notes stored?</summary><p>Your ideas and attachments stay on your phone. There’s no automatic cloud sync. Back up your board before uninstalling or clearing app storage. Keep the ZIP private because it’s unencrypted.</p></details>
         <details><summary>How do I update without losing my board?</summary><p>Keep Catalyst installed. Download the latest <a href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk">release APK</a>, open it, and tap Update. The debug build uses a separate board.</p></details>
         <details><summary>Can I use Catalyst on iPhone or desktop?</summary><p>Catalyst runs on Android 8.0 and later. There’s no iPhone or desktop version.</p></details>
       </div>

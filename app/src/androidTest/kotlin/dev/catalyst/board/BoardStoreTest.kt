@@ -17,6 +17,32 @@ class BoardStoreTest {
 
     private fun open() = BoardStore(context, database)
 
+    @Test
+    fun upgradeKeepsNotesLinksAndCameraAndFailedRestoreRollsBack() = runBlocking<Unit> {
+        context.openOrCreateDatabase(database, Context.MODE_PRIVATE, null).use { sql ->
+            sql.execSQL("CREATE TABLE ideas(id INTEGER PRIMARY KEY NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, color INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, rotation REAL NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
+            sql.execSQL("CREATE TABLE links(a INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE, b INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE, PRIMARY KEY(a,b))")
+            sql.execSQL("CREATE INDEX index_links_b ON links(b)")
+            sql.execSQL("CREATE TABLE viewport(id INTEGER PRIMARY KEY NOT NULL, x REAL NOT NULL, y REAL NOT NULL, zoom REAL NOT NULL)")
+            sql.execSQL("INSERT INTO ideas VALUES (1,'One','Draft',1,0,1,2,1,1),(2,'Two','',0,100,200,-2,2,2)")
+            sql.execSQL("INSERT INTO links VALUES (1,2)")
+            sql.execSQL("INSERT INTO viewport VALUES (1,12,44,0.75)")
+            sql.version = 1
+        }
+        open().use { store ->
+            val prior = store.load()
+            assertEquals(listOf("One", "Two"), prior.ideas.map { it.title })
+            assertEquals(Camera(12f, 44f, .75f), prior.camera)
+            assertEquals(setOf(Link(1, 2)), prior.links)
+            assertTrue(prior.ideas.all { it.photo == null && it.voice == null && it.cluster == null })
+            val updated = prior.copy(ideas = listOf(idea(4).copy(title = "", body = "", photo = "pic.jpg", cluster = "Film")))
+            assertTrue(runCatching { store.replace(updated) }.isFailure)
+            assertEquals(prior, store.load())
+            store.replace(updated.copy(links = emptySet()))
+            assertEquals(updated.copy(links = emptySet()), store.load())
+        }
+    }
+
     @After
     fun cleanUp() {
         context.deleteDatabase(database)

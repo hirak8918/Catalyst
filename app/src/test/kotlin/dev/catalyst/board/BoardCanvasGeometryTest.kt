@@ -11,6 +11,16 @@ import kotlin.math.abs
 class BoardCanvasGeometryTest {
     private val idea = Idea(1, "Press", "", 0, 25f, -30f, 0f, 1, 1)
 
+    @Test fun clusterFocusFitsMembersAndIgnoresOtherIdeas() {
+        val ideas = listOf(idea.copy(cluster = "Studio"), idea.copy(id = 2, x = 225f, cluster = "Studio"),
+            idea.copy(id = 3, x = 8000f))
+        val focus = BoardAction(1, null, cluster = "Studio").destination(ideas, Size(400f, 500f))!!
+        assertEquals(Offset(125f, -30f), focus.origin)
+        assertTrue(focus.zoom in .75f..1f)
+        assertTrue(idea.copy(title = "", voice = "clip.m4a").hasContent)
+        assertFalse(idea.copy(title = "", cluster = "Studio").hasContent)
+    }
+
     @Test fun pinchPreservesAnchorWhilePanningIncludingAtZoomLimits() {
         val from = Camera(810f, -230f, .65f)
         val focus = Offset(88f, -102f)

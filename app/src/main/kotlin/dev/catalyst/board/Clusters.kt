@@ -1,0 +1,98 @@
+package dev.catalyst.board
+
+import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.TextUtils
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun ClusterPicker(current: String?, names: List<String>, choose: (String?) -> Unit) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var input by rememberSaveable { mutableStateOf("") }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("cluster")
+        .action({ input = ""; editing = true }), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Symbol(Mark.Cluster, cream, 20.dp)
+        Text(current ?: "Add to cluster", color = cream, modifier = Modifier.weight(1f),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Symbol(Mark.Next, cream, 18.dp)
+    }
+    if (!editing) return
+    fun select(name: String?) {
+        editing = false
+        choose(name)
+    }
+    AlertDialog(
+        onDismissRequest = { editing = false },
+        title = { Text("Cluster", fontFamily = titleFace) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Group related ideas in a named area on your board.")
+                OutlinedTextField(input, { if (it.length <= MAX_CLUSTER) input = it },
+                    Modifier.padding(vertical = 12.dp).testTag("clusterName"),
+                    singleLine = true, label = { Text("New cluster name") })
+                names.forEach { name ->
+                    TextButton({ select(name) }, Modifier.fillMaxWidth()) {
+                        Text(name, Modifier.weight(1f), color = ink)
+                        if (current == name) Symbol(Mark.Check, red)
+                    }
+                }
+                if (current != null) TextButton({ select(null) }) { Text("Remove from cluster") }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                { select(names.find { it.equals(input.trim(), true) } ?: input.trim()) },
+                Modifier.testTag("setCluster"), enabled = input.isNotBlank(),
+            ) { Text("Assign") }
+        },
+        dismissButton = { TextButton({ editing = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+internal fun ClusterRegions(ideas: List<Idea>, camera: State<Camera>, drag: State<PaperDrag?>) {
+    val groups = remember(ideas) { ideas.filter { it.cluster != null }.groupBy { it.cluster!! } }
+    if (groups.isEmpty()) return
+    val label = remember { TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
+        color = ink.toArgb()
+        typeface = Typeface.MONOSPACE
+    } }
+    Canvas(Modifier.fillMaxSize()) {
+        val cam = camera.value
+        val unit = density * cam.zoom
+        val moving = drag.value
+        label.textSize = 12 * unit
+        groups.forEach { (name, members) ->
+            fun Idea.at() = if (id == moving?.id) position + moving.delta else position
+            val left = members.minOf { it.at().x } - PAPER_WIDTH / 2 - 12
+            val right = members.maxOf { it.at().x } + PAPER_WIDTH / 2 + 12
+            val top = members.minOf { it.at().y } - PAPER_HEIGHT / 2 - 34
+            val bottom = members.maxOf { it.at().y } + PAPER_HEIGHT / 2 + 12
+            val start = center + (Offset(left, top) - cam.origin) * unit
+            val area = Size((right - left) * unit, (bottom - top) * unit)
+            val radius = CornerRadius(20 * unit)
+            drawRoundRect(ink.copy(.065f), start, area, radius)
+            drawRoundRect(ink.copy(.22f), start, area, radius, style = Stroke(unit))
+            val text = TextUtils.ellipsize(name, label, area.width - 32 * unit, TextUtils.TruncateAt.END)
+            drawContext.canvas.nativeCanvas.drawText(text.toString(), start.x + 16 * unit, start.y + 21 * unit, label)
+        }
+    }
+}

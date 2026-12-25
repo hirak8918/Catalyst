@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -55,6 +57,33 @@ class IdeaJourneyTest {
             check(snapshot)
         }
         return snapshot
+    }
+
+    @Test
+    fun assignSelectAndRemoveCluster() {
+        runBlocking {
+            reader.save(Idea(1, "Scene", "", 0, 0f, 0f, 0f, 1, 1))
+            reader.save(Idea(2, "Sound", "", 0, 0f, 180f, 0f, 2, 2))
+        }
+        start()
+        click("idea1")
+        node("cluster").performScrollTo().performClick()
+        node("clusterName").performTextInput("Film")
+        click("setCluster")
+        click("save")
+        persisted { it.ideas.first().cluster == "Film" }
+        click("idea2")
+        node("cluster").performScrollTo().performClick()
+        compose.onNodeWithText("Film").performClick()
+        click("save")
+        persisted { it.ideas.all { note -> note.cluster == "Film" } }
+        click("menu")
+        compose.onNodeWithText("Film").performClick()
+        click("idea2")
+        node("cluster").performScrollTo().performClick()
+        compose.onNodeWithText("Remove from cluster").performClick()
+        click("save")
+        persisted { it.ideas.last().cluster == null }
     }
 
     @Test

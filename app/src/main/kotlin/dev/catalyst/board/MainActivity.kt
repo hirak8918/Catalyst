@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
+        enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0))
         setContent {
             val app = LocalContext.current.applicationContext
             CatalystApp(viewModel { BoardViewModel(BoardStore(app), createSavedStateHandle()) })
@@ -73,9 +76,18 @@ fun CatalystApp(model: BoardViewModel) {
 @Composable
 private fun Workspace(model: BoardViewModel, board: Board) {
     var searching by rememberSaveable { mutableStateOf(false) }
+    var menu by rememberSaveable { mutableStateOf(false) }
     val source = model.source?.let { id -> board.ideas.find { it.id == id } }
     val draft = model.draft
     val covered = draft != null || searching
+    val activity = LocalActivity.current
+    SideEffect {
+        activity?.window?.let {
+            val bars = WindowCompat.getInsetsController(it, it.decorView)
+            bars.isAppearanceLightStatusBars = !covered
+            bars.isAppearanceLightNavigationBars = !covered
+        }
+    }
     val density = LocalDensity.current.density
     val haptics = LocalHapticFeedback.current
 
@@ -86,13 +98,14 @@ private fun Workspace(model: BoardViewModel, board: Board) {
             .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BoardHeader(onSearch = { searching = true }, onOverview = model::overview)
+        BoardHeader(onSearch = { searching = true }, onOverview = model::overview,
+            onMenu = { model.finishConnecting(); menu = true })
         Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged {
             model.viewport(it.width / density, it.height / density)
         }) {
             if (board.ideas.isEmpty()) {
                 EmptyBoard()
-            } else {
+            } else key(model.generation) {
                 InvestigationBoard(
                     board, source?.id, model.action, model::camera, model::move,
                     onTap = { id ->
@@ -112,6 +125,7 @@ private fun Workspace(model: BoardViewModel, board: Board) {
         else ConnectBar(source, model::finishConnecting, bottom)
     }
 
+    BoardMenu(model, board, menu) { menu = false }
     if (draft != null) key(draft.id) {
         val linked = remember(board.ideas, board.links, draft.id) {
             board.ideas.filter { it.id != draft.id && Link.between(it.id, draft.id) in board.links }
@@ -120,6 +134,7 @@ private fun Workspace(model: BoardViewModel, board: Board) {
             idea = draft,
             isNew = model.isNew,
             linked = linked,
+            clusters = remember(board.ideas) { board.ideas.mapNotNull { it.cluster }.distinct().sorted() },
             onChange = model::change,
             onClose = model::closeEditor,
             onDelete = model::delete,

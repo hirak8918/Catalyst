@@ -26,11 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -152,6 +148,7 @@ fun InvestigationBoard(
         contentAlignment = Alignment.Center,
     ) {
         val pins = remember(board.ideas) { board.ideas.associate { it.id to it.pin } }
+        ClusterRegions(board.ideas, camera, drag)
         Threads(board.links, pins, camera, drag, source)
 
         // Recompose the set of papers only at viewport boundaries. Panning and
@@ -231,7 +228,7 @@ internal fun Modifier.paperSemantics(
 ) = clearAndSetSemantics {
     testTag = "idea${idea.id}"
     role = Role.Button
-    contentDescription = idea.title.ifBlank { idea.body.take(100) }
+    contentDescription = idea.displayName + (idea.cluster?.let { ", cluster $it" } ?: "")
     if (connecting) selected = highlighted
     onClick(label = if (connecting) "Connect idea" else "Edit idea") {
         onTap(idea.id)
@@ -255,7 +252,6 @@ private fun Threads(
     drag: State<PaperDrag?>,
     source: Long?,
 ) {
-    val path = remember { Path() }
     var previous by remember { mutableStateOf(links) }
     var added by remember { mutableStateOf(emptySet<Link>()) }
     var origin by remember { mutableStateOf<Long?>(null) }
@@ -274,10 +270,7 @@ private fun Threads(
     Canvas(Modifier.fillMaxSize()) {
         val cam = camera.value
         val unit = density * cam.zoom
-        val fiber = (2.65f * unit).coerceAtLeast(1.3f)
-        val edge = Stroke(fiber * 1.33f)
-        val thread = Stroke(fiber)
-        val glint = Stroke(fiber * .23f)
+        val fiber = (2f * unit).coerceAtLeast(1.3f)
         val moving = drag.value
         fun anchor(id: Long): Offset? {
             val point = pins[id] ?: return null
@@ -292,18 +285,7 @@ private fun Threads(
                 minOf(start.y, end.y) > size.height + fiber || maxOf(start.y, end.y) < -16 * unit
             ) continue
             if (link in added) end = start + (end - start) * progress.value
-            if (cam.zoom < .25f) {
-                drawLine(Color(0xffec4639), start, end, fiber)
-                continue
-            }
-            val sag = minOf((end - start).getDistance() * .048f, 19f * unit)
-            path.rewind()
-            path.moveTo(start.x, start.y)
-            path.quadraticTo((start.x + end.x) / 2, (start.y + end.y) / 2 + sag, end.x, end.y)
-            translate(.8f * unit, 1.8f * unit) { drawPath(path, Color(0x790d0300), style = edge) }
-            drawPath(path, Color(0xff82151c), style = edge)
-            drawPath(path, Color(0xffe53d36), style = thread)
-            translate(-.4f * unit, -.6f * unit) { drawPath(path, Color(0xb0ffad79), style = glint) }
+            drawLine(red, start, end, fiber)
         }
     }
 }

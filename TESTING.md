@@ -1,8 +1,18 @@
 # Catalyst testing
 
+## Version 1.1.0
+
+Tested on a Pixel 7 Android 17 emulator with 3,584 MB RAM. The 2 GB setup stopped the initial instrumentation run under system memory pressure. The full suite passed with the larger configuration. No physical phone was tested.
+
+- **Upgrade** — Installed the 1.0.1 release, created a note named “Field studies”, then installed the signed 1.1.0 release over it. The same note appeared on the board and opened in the new editor. Both releases have the same signing certificate.
+- **Automated checks** — 13 JVM tests and 22 Android tests passed. Coverage includes Room migration from schema 1, rollback on failed board replacement, cluster assignment and focus, media validation, backup round trips, export beyond the viewport, and opt-in link previews. Android lint reported 0 errors and 17 warnings.
+- **Capture** — Imported the fold logo with Android’s photo picker. Recorded, saved and played a voice clip on the emulator with host audio disabled. This tested the recording workflow only. Microphone and speaker quality need a physical phone.
+- **Links** — Verified that the local link card appears before fetching metadata. Tapping Load preview retrieved the title and description from the Catalyst website.
+- **Files** — Exported the board as a PNG, checked its appearance and verified the ZIP contents. Restored the app-created backup with five notes, five links, one cluster, two photos and a recording using the system picker. An invalid test archive left the prior board unchanged.
+
 ## Version 1.0.1
 
-The signed update installed over 1.0.0 on the Pixel 7 emulator. Both release APKs use the same signing certificate. The new ivory fold was checked in the [board header](screenshots/connected.png), [Android app info](screenshots/launcher-icon.png) and the app drawer. The board was also checked at 320 dp with 150% text.
+The signed update installed over 1.0.0 on the Pixel 7 emulator. Both release APKs use the same signing certificate. The new ivory fold was checked in the [board header](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/connected.png), [Android app info](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/launcher-icon.png) and the app drawer. The board was also checked at 320 dp with 150% text.
 
 All 8 unit tests and 12 Android tests passed. The Android suite took 45.72 seconds. Both APKs passed signature verification. Lint reported 0 errors and 14 warnings. No physical phone was tested.
 
@@ -16,16 +26,16 @@ Tested on a Pixel 7 Android 17 emulator (API 37, x86_64, 16 KB pages) with Andro
 
 | Check | Observed result |
 | --- | --- |
-| First launch | Passed. The signed release opened on the [empty board](screenshots/empty.png). Add Idea focused the title and opened the keyboard. |
-| Capture | Passed. Created [five papers](screenshots/populated.png), tested every color, title only, body only, emoji and a 5,200-character multiline body. Blank input disabled Done. |
+| First launch | Passed. The signed release opened on the [empty board](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/empty.png). Add Idea focused the title and opened the keyboard. |
+| Capture | Passed. Created [five papers](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/populated.png), tested every color, title only, body only, emoji and a 5,200-character multiline body. Blank input disabled Done. |
 | Editing | Passed. A second database connection verified autosave before Done. Rapid revisions survived closing and reopening. A 513-character title was rejected. |
 | Movement | Passed. Panning over paper did not open it. Off-center two-finger zoom preserved the focal point. Long presses moved two connected papers at half zoom while ignoring a second finger. Overview and stacked results were checked. |
-| Connections | Passed. Created a triangle, tried self and duplicate links, removed one thread and moved papers. Checked [connection mode](screenshots/connection-mode.png) and [eight threads](screenshots/connected.png) visually. |
-| Search | Passed. Partial mixed-case title, no matches, body-only exclusion, [live matches](screenshots/search.png), navigation, [highlight](screenshots/zoomed-in.png) and reopening the result. |
+| Connections | Passed. Created a triangle, tried self and duplicate links, removed one thread and moved papers. Checked [connection mode](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/connection-mode.png) and [eight threads](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/connected.png) visually. |
+| Search | Passed. Partial mixed-case title, no matches, body-only exclusion, [live matches](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/search.png), navigation, [highlight](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/zoomed-in.png) and reopening the result. |
 | Persistence | Passed. After moving papers, zooming and panning, force-stop and cold launch retained all five paper positions by title, the text and four links on the central idea. Room separately verified all fields and links. Background process termination restored a draft with a new process ID. |
 | Delete | Passed. Cancel kept the idea. Confirmation removed its threads and kept the unrelated pair. The release build also saved, reopened and deleted a temporary note. |
-| Layout and input | Passed on the emulator. Rotated the open [editor](screenshots/editor.png), used Back and Home, checked the board and editor at 320 dp width with 150% text and restored the emulator defaults. Room round-tripped 200,000 Unicode characters. |
-| Visual QA | Reviewed all eight screenshots. Replaced the translucent editor background to prevent underlying text showing through. Verified paper legibility and pin alignment in the [wide view](screenshots/zoomed-out.png). |
+| Layout and input | Passed on the emulator. Rotated the open [editor](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/editor.png), used Back and Home, checked the board and editor at 320 dp width with 150% text and restored the emulator defaults. Room round-tripped 200,000 Unicode characters. |
+| Visual QA | Reviewed all eight screenshots. Replaced the translucent editor background to prevent underlying text showing through. Verified paper legibility and pin alignment in the [wide view](https://github.com/hirak8918/Catalyst/blob/v1.0.1/screenshots/zoomed-out.png). |
 
 ## Performance
 

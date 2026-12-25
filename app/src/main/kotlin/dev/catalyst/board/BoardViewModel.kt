@@ -1,7 +1,10 @@
 package dev.catalyst.board
 
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
@@ -14,7 +17,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.random.Random
 
 class BoardViewModel(
     private val store: BoardStore,
@@ -31,6 +33,13 @@ class BoardViewModel(
     var action by mutableStateOf<BoardAction?>(null)
         private set
     var error by mutableStateOf<String?>(null)
+        private set
+
+    var busy by mutableStateOf(false)
+        private set
+    var fileMessage by mutableStateOf<String?>(null)
+        private set
+    var generation by mutableIntStateOf(0)
         private set
 
     private var sequence = 0L
@@ -69,11 +78,14 @@ class BoardViewModel(
         }
         enqueue {
             val saved = store.load()
+            store.cleanMedia(saved)
             lastCamera = saved.camera
             board = saved
             draft = saved.ideas.find { it.id == state.get<Long>("editor") }
             isNew = draft != null && state.get<Boolean>("new") == true
             source = saved.ideas.find { it.id == state.get<Long>("source") }?.id
+            // A new, blank editor can outlive the process while the system photo picker is open.
+            if (draft == null && state.get<Boolean>("new") == true) add()
         }
     }
 
@@ -89,6 +101,7 @@ class BoardViewModel(
     }
 
     fun camera(next: Camera) {
+        if (busy) return
         val current = board ?: return
         if (next == current.camera) return
         board = current.copy(camera = next)
@@ -113,8 +126,7 @@ class BoardViewModel(
         val (x, y) = current.freeSpot()
         val id = (current.ideas.maxOfOrNull { it.id } ?: 0L) + 1
         val now = System.currentTimeMillis()
-        val tilt = (1.2f + Random.nextFloat() * 2.3f) * if (id % 2 == 1L) -1 else 1
-        edit(Idea(id, "", "", current.ideas.size % paperColors.size, x, y, tilt, now, now), true)
+        edit(Idea(id, "", "", 0, x, y, 0f, now, now), true)
     }
 
     private fun edit(idea: Idea?, creating: Boolean = false) {
@@ -126,8 +138,13 @@ class BoardViewModel(
 
     fun change(next: Idea) {
         if (draft?.id != next.id) return
+        val mediaChanged = draft?.photo != next.photo || draft?.voice != next.voice
         draft = next
         editJob?.cancel()
+        if (mediaChanged) {
+            saveDraft()
+            return
+        }
         editJob = viewModelScope.launch {
             delay(220)
             saveDraft()
@@ -137,7 +154,7 @@ class BoardViewModel(
     private fun saveDraft() {
         val idea = draft ?: return
         val current = board ?: return
-        if (idea.title.isBlank() && idea.body.isBlank()) return
+        if (!idea.hasContent) return
         val old = current.ideas.find { it.id == idea.id }
         if (old == idea) return
         val saved = idea.copy(updatedAt = System.currentTimeMillis())
@@ -149,7 +166,7 @@ class BoardViewModel(
 
     fun closeEditor() {
         val note = draft ?: return
-        if (isNew && note.title.isBlank() && note.body.isBlank()) {
+        if (isNew && !note.hasContent) {
             delete()
             return
         }
@@ -179,7 +196,7 @@ class BoardViewModel(
 
     fun startConnecting() {
         val note = draft ?: return
-        if (note.title.isBlank() && note.body.isBlank()) return
+        if (!note.hasContent) return
         closeEditor()
         source = note.id
         state["source"] = note.id
@@ -224,6 +241,44 @@ class BoardViewModel(
         enqueue { store.move(id, x, y, now) }
     }
 
+    internal fun transfer(context: Context, task: BoardTask, uri: Uri) {
+        if (busy || draft != null || source != null) return
+        val snapshot = board ?: return
+        flush()
+        busy = true
+        enqueue {
+            try {
+                require(uri.scheme == "content")
+                when (task) {
+                    BoardTask.Export -> BoardFiles.export(context, snapshot, uri)
+                    BoardTask.Backup -> BoardFiles.backup(context, snapshot, uri)
+                    BoardTask.Restore -> {
+                        val restored = BoardFiles.restore(context, uri)
+                        store.replace(restored)
+                        lastCamera = restored.camera
+                        action = null
+                        generation++
+                        board = restored
+                    }
+                }
+                fileMessage = task.success
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Catalyst", "$task failed: ${e.javaClass.simpleName} at " +
+                    e.stackTrace.firstOrNull { it.className.startsWith("dev.catalyst.") })
+                fileMessage = if (task == BoardTask.Restore)
+                    "Restore failed. Check the backup and available space. Your board is unchanged."
+                else "Couldn’t save the file. Check the destination and available space."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun dismissMessage() { fileMessage = null }
+
+    fun focusCluster(name: String) { action = BoardAction(++sequence, null, cluster = name) }
     fun overview() { action = BoardAction(++sequence, null) }
     fun locate(id: Long) { action = BoardAction(++sequence, id) }
     fun handled() { action = null }

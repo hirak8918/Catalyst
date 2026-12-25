@@ -21,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -50,10 +49,7 @@ private fun Sheet(label: String, onClose: () -> Unit, content: @Composable Colum
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(190, easing = snap)) }
     Box(
         Modifier.fillMaxSize()
-            .drawBehind {
-                drawRect(Color(0xff1f1916))
-                drawRect(grain, alpha = .055f)
-            }
+            .background(ink)
             .semantics { paneTitle = label }
             // Keep every part of the sheet, including the margins, above board gestures.
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
@@ -86,6 +82,7 @@ fun IdeaEditor(
     idea: Idea,
     isNew: Boolean,
     linked: List<Idea>,
+    clusters: List<String>,
     onChange: (Idea) -> Unit,
     onClose: () -> Unit,
     onDelete: () -> Unit,
@@ -93,7 +90,7 @@ fun IdeaEditor(
     onRemove: (Long) -> Unit,
     onOpen: (Long) -> Unit,
 ) = key(idea.id) {
-    val canSave = idea.title.isNotBlank() || idea.body.isNotBlank()
+    val canSave = idea.hasContent
     var confirm by rememberSaveable { mutableStateOf(false) }
     val label = if (isNew) "New idea" else "Edit idea"
     Sheet(label, onClose) {
@@ -121,9 +118,13 @@ fun IdeaEditor(
             ) {
                 item {
                     EditorPaper(idea, isNew, compact, onChange)
+                    Spacer(Modifier.height(12.dp))
+                    MediaEditor(idea, onChange)
+                    remember(idea.title, idea.body) { idea.webLink() }?.let { LinkPreview(it) }
+                    ClusterPicker(idea.cluster, clusters) { onChange(idea.copy(cluster = it)) }
                     if (!canSave && !isNew) {
                         Text(
-                            "Leave a title or a note. Going back keeps the last saved text.",
+                            "Add text or media. Going back keeps the last saved version.",
                             Modifier.padding(top = 14.dp),
                             color = cream,
                         )
@@ -135,7 +136,7 @@ fun IdeaEditor(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "RED THREADS",
+                            "LINKS",
                             Modifier.weight(1f).padding(end = 8.dp).semantics { heading() },
                             style = headingStyle.copy(fontSize = 20.sp, lineHeight = 25.sp),
                         )
@@ -183,10 +184,10 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
         }
     }
     Column(
-        Modifier.fillMaxWidth().paper(paperColors[idea.color], pin = true)
-            .padding(start = 18.dp, end = 18.dp, top = if (compact) 24.dp else 36.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().paper(paperColors[idea.color])
+            .padding(start = 18.dp, end = 18.dp, top = if (compact) 8.dp else 16.dp, bottom = 8.dp),
     ) {
-        val titleStyle = TextStyle(color = ink, fontFamily = typewriter, fontSize = 25.sp, lineHeight = 30.sp)
+        val titleStyle = TextStyle(color = ink, fontFamily = titleFace, fontSize = 25.sp, lineHeight = 30.sp)
         BasicTextField(
             value = idea.title,
             onValueChange = {
@@ -228,7 +229,7 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
                 .testTag("body").semantics { contentDescription = "Idea details" },
             textStyle = bodyStyle,
-            minLines = if (compact) 2 else 6,
+            minLines = if (compact) 2 else 4,
             maxLines = if (compact) 5 else 10,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             cursorBrush = SolidColor(red),
@@ -240,7 +241,7 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
             },
         )
         warning?.let {
-            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = ink, fontFamily = typewriter)
+            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = ink, fontFamily = titleFace)
         }
         HorizontalDivider(color = ink.copy(.24f))
         PaperSwatches(idea.color) { onChange(idea.copy(color = it)) }
@@ -250,7 +251,7 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
 @Composable
 private fun PaperSwatches(current: Int, onChoose: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val names = listOf("Yellow", "Pink", "Sage", "Blue", "Cream")
+    val names = listOf("White", "Rose", "Sage", "Blue", "Grey")
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp),
         horizontalArrangement = Arrangement.Center,
@@ -271,7 +272,7 @@ private fun PaperSwatches(current: Int, onChoose: (Int) -> Unit) {
                     }),
                 contentAlignment = Alignment.Center,
             ) {
-                val shape = RoundedCornerShape(3.dp)
+                val shape = RoundedCornerShape(50)
                 Box(
                     Modifier.size(31.dp).background(color, shape)
                         .border(if (checked) 2.dp else 1.dp, ink.copy(if (checked) 1f else .5f), shape),
@@ -288,7 +289,7 @@ private fun PaperSwatches(current: Int, onChoose: (Int) -> Unit) {
 private fun DeleteConfirmation(onCancel: () -> Unit, onDelete: () -> Unit) {
     Dialog(onDismissRequest = onCancel) {
         Column(Modifier.paper(cream).verticalScroll(rememberScrollState()).padding(22.dp)) {
-            Text("Delete idea?", color = ink, fontFamily = typewriter, fontSize = 24.sp)
+            Text("Delete idea?", color = ink, fontFamily = titleFace, fontSize = 24.sp)
             Text(
                 "This removes the idea and its threads permanently. Other ideas stay on your board.",
                 Modifier.padding(top = 10.dp, bottom = 22.dp),
@@ -359,7 +360,7 @@ fun IdeaSearch(ideas: List<Idea>, onClose: () -> Unit, onPick: (Long) -> Unit) {
                         Modifier.testTag("noResults").padding(top = 12.dp)
                             .semantics { liveRegion = LiveRegionMode.Polite },
                         color = cream,
-                        fontFamily = typewriter,
+                        fontFamily = titleFace,
                         fontSize = 19.sp,
                     )
                     if (ideas.isNotEmpty()) {
@@ -381,7 +382,7 @@ private fun IdeaRow(
     onRemove: (() -> Unit)? = null,
     term: String = "",
 ) {
-    val name = idea.title.ifBlank { idea.body }.take(MAX_TITLE)
+    val name = idea.displayName.take(MAX_TITLE)
     val snippet = if (idea.title.isBlank()) "" else idea.body.take(120)
     val match = name.indexOf(term, ignoreCase = true)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -392,7 +393,7 @@ private fun IdeaRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(
-                Modifier.size(30.dp).graphicsLayer { rotationZ = -5f }
+                Modifier.size(24.dp)
                     .paper(paperColors[idea.color]),
             )
             Column(Modifier.weight(1f)) {
@@ -400,11 +401,11 @@ private fun IdeaRow(
                     buildAnnotatedString {
                         append(name)
                         if (match >= 0 && term.isNotEmpty()) {
-                            addStyle(SpanStyle(color = yellow), match, match + term.length)
+                            addStyle(SpanStyle(color = signal), match, match + term.length)
                         }
                     },
                     color = cream,
-                    fontFamily = typewriter,
+                    fontFamily = titleFace,
                     fontSize = 18.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
