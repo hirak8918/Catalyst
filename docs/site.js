@@ -1,67 +1,81 @@
-const menu = document.querySelector('.menu');
-const nav = document.querySelector('#links');
-const mobile = matchMedia('(max-width: 720px)');
-
-function setMenu(open) {
-  menu.hidden = !mobile.matches;
-  menu.setAttribute('aria-expanded', String(open));
-  nav.classList.toggle('collapsed', !open);
-}
-
-setMenu(false);
-mobile.addEventListener('change', () => setMenu(false));
-menu.addEventListener('click', event => {
-  setMenu(nav.classList.contains('collapsed'));
-  if (event.detail === 0 && !nav.classList.contains('collapsed')) nav.querySelector('a').focus();
-});
-nav.addEventListener('click', () => setMenu(false));
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
-    setMenu(false);
-    menu.focus();
-  }
-});
-
-const slides = [...document.querySelectorAll('.steps details')];
-const screenshot = document.querySelector('#screen');
-const full = document.querySelector('#full');
+const tour = document.querySelector('#tour');
+const shots = [...tour.querySelectorAll('.shot')];
 const dialog = document.querySelector('dialog');
+const preview = dialog.querySelector('img');
+const qr = document.querySelector('.code img');
 let current = 0;
 
-function selectSlide(index) {
-  current = (index + slides.length) % slides.length;
-  slides.forEach((step, i) => step.open = i === current);
-  const {image, alt} = slides[current].dataset;
-  screenshot.alt = alt;
-  full.href = screenshot.src = 'assets/' + image + '.webp';
-  document.querySelector('#count').textContent = (current + 1) + ' / ' + slides.length;
+function select(index) {
+  const count = shots.length;
+  current = (index + count) % count;
+  const half = Math.floor(count / 2);
+  shots.forEach((shot, i) => {
+    const slot = (i - current + count + half) % count - half;
+    shot.dataset.slot = slot;
+    shot.tabIndex = slot === 0 ? 0 : -1;
+  });
+  const selected = shots[current];
+  document.querySelectorAll('.caption').forEach(caption => {
+    const number = document.createElement('b');
+    number.textContent = String(current + 1).padStart(2, '0') + ' / ' + String(count).padStart(2, '0');
+    caption.replaceChildren(number, selected.dataset.name);
+  });
+  preview.src = selected.href;
+  preview.alt = selected.querySelector('img').alt;
+  if (!dialog.open && shots.includes(document.activeElement)) {
+    selected.focus({ preventScroll: true });
+  }
 }
 
-slides.forEach((slide, i) => {
-  slide.querySelector('summary').addEventListener('click', event => {
-    if (slide.open) return;
-    event.preventDefault();
-    selectSlide(i);
+select(0);
+tour.querySelector('.paging').hidden = false;
+for (const container of [tour, dialog]) {
+  container.querySelector('.prev').onclick = () => select(current - 1);
+  container.querySelector('.next').onclick = () => select(current + 1);
+  container.addEventListener('keydown', event => {
+    if (dialog.classList.contains('qr') && dialog.open) return;
+    if (event.key === 'ArrowLeft') select(current - 1);
+    if (event.key === 'ArrowRight') select(current + 1);
   });
-});
-document.querySelector('#previous').addEventListener('click', () => selectSlide(current - 1));
-document.querySelector('#next').addEventListener('click', () => selectSlide(current + 1));
-document.querySelector('.paging').hidden = false;
-selectSlide(0);
 
-if (dialog.showModal) {
-  for (const link of document.querySelectorAll('.preview')) {
+  let start;
+  container.addEventListener('touchstart', event => {
+    start = event.touches.length === 1 ? event.touches[0] : null;
+  }, { passive: true });
+  container.addEventListener('touchend', event => {
+    if (!start || (dialog.open && dialog.classList.contains('qr'))) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - start.clientX;
+    const dy = end.clientY - start.clientY;
+    if (Math.abs(dx) > Math.max(42, Math.abs(dy))) {
+      if (event.cancelable) event.preventDefault();
+      select(current + (dx < 0 ? 1 : -1));
+    }
+  });
+}
+
+if (typeof dialog.showModal === 'function') {
+  for (const link of document.querySelectorAll('.shot, .scan, .code')) {
     link.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      const image = link.querySelector('img');
-      const preview = dialog.querySelector('img');
-      preview.src = image.src;
-      preview.alt = image.alt;
+      const index = shots.indexOf(link);
+      dialog.classList.toggle('qr', index === -1);
+      dialog.setAttribute('aria-label', index === -1 ? 'Download QR code' : 'Screenshot preview');
+      if (index === -1) {
+        preview.src = qr.src;
+        preview.alt = qr.alt;
+      } else {
+        select(index);
+      }
       dialog.showModal();
     });
   }
-  dialog.addEventListener('click', event => {
-    if (event.target === dialog || event.target.closest('button')) dialog.close();
-  });
+  dialog.querySelector('.close').onclick = () => dialog.close();
+  dialog.onclick = event => {
+    if (event.target === dialog) dialog.close();
+  };
+  dialog.onclose = () => {
+    if (!dialog.classList.contains('qr')) shots[current].focus({ preventScroll: true });
+  };
 }

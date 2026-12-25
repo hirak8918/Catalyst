@@ -1,30 +1,30 @@
-@font-face{font-family:Anton;src:url(assets/anton.ttf) format("truetype");font-display:swap}
-@font-face{font-family:Caveat;src:url(assets/caveat.ttf) format("truetype");font-weight:400 700;font-display:swap}
-:root{
-  --font-display:Anton,Impact,"Arial Narrow",sans-serif;
-  --font-body:"Segoe UI",Arial,sans-serif;
-  --font-pen:Caveat,"Segoe Print",cursive;
-  --color-paper:oklch(96.5% .018 88);
-  --color-photo:oklch(99.2% .009 93);
-  --color-ink:oklch(22% .008 77);
-  --color-faded:oklch(42% .014 69);
-  --color-muted:oklch(69% .018 75);
-  --color-rule:oklch(77% .016 84);
-  --color-grid:oklch(29% .02 72 / .18);
-  --color-accent:oklch(54% .197 29);
-  --color-yellow:oklch(90% .139 91);
-  --color-shadow:oklch(22% .031 69 / .25);
-  --color-curl:oklch(21% .034 66 / .12);
-  --color-backdrop:oklch(16% .01 74 / .92);
-  --space-xs:4px; --space-sm:8px; --space-md:16px; --space-lg:24px;
-  --space-xl:32px; --space-section:clamp(64px,8vw,124px);
-  --text-display:clamp(2.9rem,6.45vw,6.23rem);
-  --text-section:clamp(2.8rem,5.6vw,5rem);
-  --text-body:clamp(1.08rem,1.34vw,1.27rem);
-  --radius:6px;
-  --rule:1px solid var(--color-rule);
-  --ease-out:cubic-bezier(.23,1,.32,1);
-  --ease-in:cubic-bezier(.4,0,1,1);
-  --ease-in-out:cubic-bezier(.77,0,.175,1);
-  --dur-press:140ms;
+@font-face {
+  font-family: Doto;
+  src: url(assets/doto.ttf) format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url(assets/space-grotesk.ttf) format("truetype");
+  font-weight: 300 700;
+  font-display: swap;
+}
+:root {
+  --field: #f1f1ef;
+  --card: #fafafa;
+  --ink: #161618;
+  --muted: #56565a;
+  --line: #c9c9c7;
+  --grid: rgb(22 22 24 / 17%);
+  --accent: #c52a20;
+  --light-accent: #ff655b;
+  --shade: rgb(22 22 24 / 13%);
+  --on-dark: #c7c7ca;
+  --display: Doto, monospace;
+  --body: "Space Grotesk", Arial, sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --ease: cubic-bezier(.23, 1, .32, 1);
+  --press: 140ms;
+  --gap: clamp(18px, 3vw, 42px);
 }

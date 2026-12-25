@@ -5,136 +5,135 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Catalyst — A visual idea board for Android</title>
   <meta name="description" content="Capture text, photos, voice notes and links on a visual Android board. A free, open-source Android app that works offline.">
-  <meta name="theme-color" content="#f7f3e8">
-  <meta property="og:title" content="Catalyst — Capture an idea. Connect the dots.">
+  <meta name="theme-color" content="#f1f1ef">
+  <meta property="og:title" content="Catalyst — An offline idea board for Android">
   <meta property="og:description" content="Save ideas, photos and voice notes on Android. Group them into clusters and connect them on a zoomable board.">
-  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/catalyst-android.jpg?v=1.1.0">
-  <meta property="og:image:alt" content="Catalyst for Android showing the connected board and the note editor">
+  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/catalyst-android.jpg?v=3">
+  <meta property="og:image:alt" content="Catalyst for Android with its idea board, note editor and link previews">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="preload" as="font" type="font/ttf" href="assets/anton.ttf" crossorigin>
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="site.js?v=2" defer></script>
+  <link rel="preload" as="font" type="font/ttf" href="assets/doto.ttf" crossorigin>
+  <link rel="stylesheet" href="tokens.css?v=3">
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="site.js?v=3" defer></script>
 </head>
 <body id="top">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
     <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="qr" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h2v2h-2zM21 14v3m-7 4h3m4 0h-.1"/></symbol>
     <symbol id="github" viewBox="0 0 24 24">
       <path fill="currentColor" stroke="none" d="M12 .7a11.5 11.5 0 0 0-3.63 22.41c.57.11.78-.25.78-.55v-2.14c-3.2.7-3.88-1.35-3.88-1.35-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.69.08-.69 1.16.09 1.77 1.19 1.77 1.19 1.03 1.76 2.69 1.25 3.35.95.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.27-5.23-5.68 0-1.25.44-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.03 0 0 .96-.31 3.16 1.18a10.94 10.94 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.57.23 2.74.11 3.03.74.8 1.18 1.83 1.18 3.08 0 4.42-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.15c0 .3.21.66.79.54A11.5 11.5 0 0 0 12 .7Z"/>
     </symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
-  <header>
-    <div class="wrap mast">
-      <a class="brand" href="#top"><img src="assets/fold.svg" width="34" height="31" alt="">Catalyst</a>
-      <nav id="links" aria-label="Main">
-        <a href="#tour">How it works</a>
-        <a href="#install">Installation</a>
-        <a href="#faq">FAQ</a>
-      </nav>
-      <a class="repo" href="https://github.com/hirak8918/Catalyst"><svg aria-hidden="true"><use href="#github"/></svg>GitHub<svg aria-hidden="true"><use href="#external"/></svg></a>
-      <button class="menu" hidden aria-label="Toggle navigation" aria-controls="links" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
+  <header class="wrap">
+    <div class="identity">
+      <a href="#top" aria-label="Catalyst home"><img src="assets/fold.svg" width="38" height="35" alt=""></a>
+      <a class="version" href="https://github.com/hirak8918/Catalyst/releases/tag/v1.1.0" aria-label="Release notes for version 1.1.0">v1.1.0</a>
     </div>
+    <nav aria-label="Main">
+      <a href="#tour">Screenshots</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a class="repo" aria-label="GitHub repository" href="https://github.com/hirak8918/Catalyst"><svg aria-hidden="true"><use href="#github"/></svg><span>GitHub</span></a>
+    </nav>
   </header>
   <main id="main">
-    <section class="intro" aria-labelledby="headline">
-      <div class="wrap split">
-        <div class="pitch">
-          <h1 id="headline">Capture an idea.<br>Connect the <span>dots.<svg viewBox="0 0 190 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 15Q71 -1 187 6Q99 7 20 18M24 14Q115 5 173 12"/></svg></span></h1>
-          <p>Catalyst is a visual idea board for Android. Capture a thought, pin a photo or record a voice note. Draw connections when you’re ready.</p>
-          <div class="actions">
-            <a class="primary" href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk"><svg aria-hidden="true"><use href="#download"/></svg>Download APK</a>
-            <a class="inline" href="#tour">See how it works<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">Catalyst</h1>
+      <p>An offline idea board for Android.</p>
+      <div class="actions">
+        <a class="download" href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk"><svg aria-hidden="true"><use href="#download"/></svg>Download APK</a>
+        <a class="scan" href="assets/install.svg" aria-label="Show download QR code" title="Scan to download"><svg aria-hidden="true"><use href="#qr"/></svg></a>
+      </div>
+      <div class="spec">Android 8.0+ <span>·</span> 8.8 MB</div>
+    </section>
+
+    <section id="tour" aria-label="App screenshots" aria-roledescription="carousel">
+      <div class="gallery">
+        <svg class="threads" viewBox="0 0 1400 500" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M-10 345 178 223 423 274 700 136 984 283 1234 180 1410 235"/>
+          <path class="pins" d="M178 223h0 M1234 180h0"/>
+        </svg>
+        <div class="stage">
+          <a class="shot" data-slot="0" data-name="Board" href="assets/connected.webp">
+            <img src="assets/connected.webp" alt="Five connected ideas with a photo and an Identity cluster" width="720" height="1600" fetchpriority="high">
+          </a>
+          <a class="shot" data-slot="1" data-name="Link previews" href="assets/link-preview.webp">
+            <img src="assets/link-preview.webp" alt="A link preview with the site title and description" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="2" data-name="Voice notes" href="assets/recording.webp">
+            <img src="assets/recording.webp" alt="Recording a voice note in the editor" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-2" data-name="Export &amp; backup" href="assets/board-menu.webp">
+            <img src="assets/board-menu.webp" alt="Board menu with cluster navigation, export and backup options" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-1" data-name="Editor" href="assets/editor.webp">
+            <img src="assets/editor.webp" alt="An idea with photo, voice note and cluster controls" width="720" height="1600">
+          </a>
+        </div>
+      </div>
+      <div class="paging" hidden>
+        <button class="prev" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        <span class="caption" aria-live="polite" aria-atomic="true"></span>
+        <button class="next" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+      <noscript><a href="https://github.com/hirak8918/Catalyst/tree/main/screenshots">All screenshots</a></noscript>
+    </section>
+
+    <div class="info">
+      <div class="wrap columns">
+        <section id="install" aria-labelledby="install-title">
+          <h2 id="install-title">Install</h2>
+          <div class="setup">
+            <a class="code" href="assets/install.svg" aria-label="Enlarge download QR code">
+              <img src="assets/install.svg" width="156" height="156" alt="Scan to download the Android APK">
+            </a>
+            <div>
+              <p>Open <a href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk">Catalyst.apk</a> on your phone. If Android asks, allow installs from your browser or file manager. Tap <strong>Install</strong>.</p>
+              <p>Updating? Keep the app installed and tap <strong>Update</strong>.</p>
+            </div>
           </div>
-          <div class="spec">Android 8.0+ <b>·</b> <a href="https://github.com/hirak8918/Catalyst/releases/latest">v1.1.0</a> <b>·</b> 8.8 MB</div>
-        </div>
-        <div class="screens">
-          <a class="preview" href="assets/connected.webp" aria-label="Enlarge the board screenshot">
-            <img src="assets/connected.webp" width="720" height="1600" fetchpriority="high" alt="Five ideas linked with red threads on the Catalyst board">
-          </a>
-          <a class="preview" href="assets/editor.webp" aria-label="Enlarge the note editor screenshot">
-            <img src="assets/editor.webp" width="720" height="1600" alt="The Field studies editor with photo, voice note and cluster controls">
-          </a>
-        </div>
-      </div>
-    </section>
-    <ul class="facts" aria-label="App details">
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M2 8a17 17 0 0 1 3.5-2.2m4.5-1.3A17 17 0 0 1 22 8M5 12a11 11 0 0 1 5-2.1m6 0 3 2M8.5 16a6 6 0 0 1 6-1M12 20h.1"/></svg>Works offline</li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 5 0 0 1 14 0v2m1-13 5 5m0-5-5 5"/></svg>No account</li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2Q8 5 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5Q16 5 12 2ZM8.5 12l2.5 2.5 5-5"/></svg>No tracking</li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg>Open source</li>
-    </ul>
-    <section class="tour wrap" id="tour" aria-labelledby="tour-title">
-      <div class="viewer">
-        <figure><a id="full" class="preview" href="assets/editor.webp" aria-label="Enlarge screenshot"><img id="screen" loading="lazy" src="assets/editor.webp" width="720" height="1600" alt="The Field studies editor with photo, voice note and cluster controls"></a></figure>
-        <div class="paging" hidden>
-          <button id="previous" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-          <span id="count" aria-live="polite"></span>
-          <button id="next" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-        </div>
-      </div>
-      <div class="tour-copy">
-        <h2 id="tour-title">How it works</h2>
-        <div class="steps">
-          <details open data-image="editor" data-alt="The Field studies editor with photo, voice note and cluster controls">
-            <summary>Save a thought or photo</summary>
-            <p>Tap Add idea. Type a few words or choose Photo to pin an image from your phone. Your changes save automatically.</p>
+        </section>
+        <section id="faq" aria-labelledby="faq-title">
+          <h2 id="faq-title">FAQ</h2>
+          <details>
+            <summary>What can I pin?</summary>
+            <p>Text, photos, links and voice notes up to 30 minutes long. Connect cards with red lines or group them into named clusters.</p>
           </details>
-          <details data-image="recording" data-alt="Voice recording with a timer and options to discard or save the clip">
-            <summary>Record a voice note</summary>
-            <p>Tap Voice note and allow microphone access. Record for up to 30 minutes, then tap Stop &amp; save. You can play it from the idea later.</p>
+          <details>
+            <summary>Does it work offline?</summary>
+            <p>Yes. Your board stays on your phone. Tapping <strong>Load preview</strong> contacts the linked website for its title and description.</p>
           </details>
-          <details data-image="link-preview" data-alt="Link preview showing the Catalyst website title and description">
-            <summary>Preview a link</summary>
-            <p>Paste a web address into a note to see the domain offline. Tap Load preview to request a title and description from a supported HTTPS site.</p>
+          <details>
+            <summary>How do I back up my board?</summary>
+            <p>Choose <strong>Back up board</strong> from the board menu. Save the unencrypted ZIP somewhere private before uninstalling. <strong>Restore backup</strong> replaces your current board.</p>
           </details>
-          <details data-image="connected" data-alt="Five connected ideas with two grouped in the Identity cluster">
-            <summary>Group and connect ideas</summary>
-            <p>Open an idea and choose Add to cluster to group related notes. Choose Connect to link cards. Hold and drag a card to move it, or pinch to zoom.</p>
+          <details>
+            <summary>Can I share it as an image?</summary>
+            <p>Choose <strong>Export as PNG</strong> in the board menu. The image includes the full board, with previews of long notes and labels for audio.</p>
           </details>
-          <details data-image="board-menu" data-alt="Board menu showing cluster navigation, PNG export, backup and restore">
-            <summary>Export or back up your board</summary>
-            <p>Open the board menu to export a PNG for sharing. Choose Back up board for a ZIP with the full notes, photos and audio. Restoring a backup replaces the current board.</p>
-          </details>
-        </div>
-        <a class="inline" href="https://github.com/hirak8918/Catalyst/tree/main/screenshots">All screenshots<svg aria-hidden="true"><use href="#external"/></svg></a>
+        </section>
       </div>
-    </section>
-    <section class="install" id="install" aria-labelledby="install-title">
-      <div class="wrap setup">
-        <div>
-          <h2 id="install-title">Get Catalyst</h2>
-          <p>For phones running Android 8.0 or later.</p>
-          <ol>
-            <li>Download <strong>Catalyst.apk</strong> on your Android phone.</li>
-            <li>Open the file. If prompted, allow installs from the app you used to open it.</li>
-            <li>Tap <strong>Install</strong>. You can switch that permission off again afterward.</li>
-          </ol>
-          <a class="primary" href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk"><svg aria-hidden="true"><use href="#download"/></svg>Download APK</a>
-        </div>
-        <figure class="qr"><img loading="lazy" src="assets/install.svg" alt="QR code for the same Android APK download" width="232" height="232"><figcaption>Scan with your phone</figcaption></figure>
-      </div>
-    </section>
-    <section id="faq" class="wrap faq" aria-labelledby="faq-title">
-      <h2 id="faq-title">FAQ</h2>
-      <div>
-        <details><summary>Is Catalyst free?</summary><p>Yes. There are no ads or subscriptions. The <a href="https://github.com/hirak8918/Catalyst">source code</a> is available under the MIT license.</p></details>
-        <details><summary>Where are my notes stored?</summary><p>Your ideas and attachments stay on your phone. There’s no automatic cloud sync. Back up your board before uninstalling or clearing app storage. Keep the ZIP private because it’s unencrypted.</p></details>
-        <details><summary>How do I update without losing my board?</summary><p>Keep Catalyst installed. Download the latest <a href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk">release APK</a>, open it, and tap Update. The debug build uses a separate board.</p></details>
-        <details><summary>Can I use Catalyst on iPhone or desktop?</summary><p>Catalyst runs on Android 8.0 and later. There’s no iPhone or desktop version.</p></details>
-      </div>
-    </section>
+      <footer class="wrap">
+        <a href="#top" class="wordmark"><img src="assets/fold.svg" width="25" height="23" alt="">Catalyst</a>
+        <a href="https://github.com/hirak8918/Catalyst/releases">Releases</a>
+        <a href="https://github.com/hirak8918/Catalyst/blob/main/LICENSE">MIT license</a>
+        <a href="#top" aria-label="Back to top"><svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </footer>
+    </div>
   </main>
-  <footer class="wrap">
-    <a class="brand" href="#top"><img src="assets/fold.svg" width="29" height="27" alt="">Catalyst</a>
-    <a href="https://github.com/hirak8918/Catalyst/releases">Releases</a>
-    <a href="https://github.com/hirak8918/Catalyst/blob/main/LICENSE">MIT license</a>
-    <a class="inline" href="#top">Back to top<svg aria-hidden="true"><use href="#arrow"/></svg></a>
-  </footer>
-  <dialog aria-label="Screenshot preview"><button aria-label="Close preview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""></dialog>
+  <dialog aria-label="Screenshot preview">
+    <button class="close" aria-label="Close preview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    <img alt="">
+    <div class="paging">
+      <button class="prev" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <span class="caption" aria-live="polite" aria-atomic="true"></span>
+      <button class="next" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+    </div>
+  </dialog>
 </body>
 </html>
