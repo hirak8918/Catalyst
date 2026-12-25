@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
@@ -34,7 +33,7 @@ internal fun exportBoard(context: Context, board: Board, out: OutputStream) {
         canvas.translate(-bounds.left, -bounds.top)
 
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val face = context.resources.getFont(R.font.space_medium)
+        paint.typeface = context.resources.getFont(R.font.space_medium)
         board.ideas.groupBy { it.cluster }.forEach { (name, members) ->
             if (name == null) return@forEach
             val region = members.bounds().apply {
@@ -43,7 +42,6 @@ internal fun exportBoard(context: Context, board: Board, out: OutputStream) {
             }
             paint.color = ink.copy(alpha = .075f).toArgb()
             canvas.drawRoundRect(region, 20f, 20f, paint)
-            paint.typeface = Typeface.MONOSPACE
             paint.color = ink.toArgb()
             paint.textSize = 12f
             val label = TextUtils.ellipsize(name, paint, region.width() - 32, TextUtils.TruncateAt.END)
@@ -61,7 +59,7 @@ internal fun exportBoard(context: Context, board: Board, out: OutputStream) {
             translate(idea.x, idea.y)
             rotate(idea.rotation)
             translate(-PAPER_WIDTH / 2, -PAPER_HEIGHT / 2)
-            drawCard(context, idea, face, paint)
+            drawCard(context, idea, paint)
         }
         check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
     } finally {
@@ -74,7 +72,7 @@ private fun List<Idea>.bounds() = RectF(
     maxOf { it.x } + PAPER_WIDTH / 2, maxOf { it.y } + PAPER_HEIGHT / 2,
 )
 
-private fun Canvas.drawCard(context: Context, idea: Idea, face: Typeface, paint: TextPaint) {
+private fun Canvas.drawCard(context: Context, idea: Idea, paint: TextPaint) {
     paint.color = paperColors[idea.color].toArgb()
     drawRoundRect(0f, 0f, PAPER_WIDTH, PAPER_HEIGHT, 14f, 14f, paint)
     paint.style = Paint.Style.STROKE
@@ -88,7 +86,6 @@ private fun Canvas.drawCard(context: Context, idea: Idea, face: Typeface, paint:
     val bottom = PAPER_HEIGHT - if (idea.voice != null) 25f else 9f
     paint.color = ink.toArgb()
     fun label(value: String, y: Float) {
-        paint.typeface = Typeface.MONOSPACE
         paint.textSize = 11f
         val text = TextUtils.ellipsize(value, paint, width, TextUtils.TruncateAt.END)
         drawText(text.toString(), 10f, y, paint)
@@ -106,7 +103,6 @@ private fun Canvas.drawCard(context: Context, idea: Idea, face: Typeface, paint:
             drawBitmap(photo, -photo.width / 2f, -photo.height / 2f, paint)
         }
         photo.recycle()
-        paint.typeface = face
         paint.textSize = 15f
         val text = TextUtils.ellipsize(caption, paint, width, TextUtils.TruncateAt.END)
         drawText(text.toString(), 10f, bottom - 3f, paint)
@@ -114,7 +110,6 @@ private fun Canvas.drawCard(context: Context, idea: Idea, face: Typeface, paint:
         val host = idea.webLink()?.substringAfter("://")?.substringBefore('/')
         label(host ?: "N° " + idea.id.toString().padStart(2, '0'), 21f)
         top = 29f
-        paint.typeface = face
         fun paragraph(value: String, size: Float, maxLines: Int) {
             if (value.isBlank()) return
             paint.textSize = size

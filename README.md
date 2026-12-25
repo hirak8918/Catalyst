@@ -4,7 +4,7 @@ Capture an idea. Connect the dots.
 
 [Visit the Catalyst website](https://hirak8918.github.io/Catalyst/) · [Download the Android APK](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk)
 
-Catalyst is a local-first Android workspace for sudden ideas. Capture text, photos, voice recordings and links on a zoomable board. Group ideas into clusters and draw connections between them. The screenshots below show Catalyst 1.1.0 on an Android emulator.
+Catalyst is a local-first Android workspace for sudden ideas. Capture text, photos, voice recordings and links on a zoomable board. Group ideas into clusters and draw connections between them. The screenshots below show Catalyst 1.1.1 on an Android emulator.
 
 <p>
   <img src="screenshots/connected.png" width="32%" alt="Five ideas linked on the board with a photo and an Identity cluster">
@@ -12,17 +12,17 @@ Catalyst is a local-first Android workspace for sudden ideas. Capture text, phot
   <img src="screenshots/link-preview.png" width="32%" alt="A website preview in the editor">
 </p>
 
-[Browse all six screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.1.0/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
+[Browse all six screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.1.1/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
 
 ## Install
 
 On Android 8.0 or later, [download Catalyst.apk](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk). Open the download, allow installation from that app if Android asks, then tap **Install**. You can turn the installation permission off again afterward.
 
-The debug APK is a separate installation with a separate board. Keep using the release APK for your own notes. To upgrade, install a new release over the existing app. Uninstalling or clearing app data removes the board. There is no account, cloud sync or tracking. In 1.1.0, use **Back up board** before uninstalling.
+The debug APK is a separate installation with a separate board. Keep using the release APK for your own notes. To upgrade, install a new release over the existing app. Uninstalling or clearing app data removes the board. There is no account, cloud sync or tracking. Use **Back up board** before uninstalling.
 
 ## Use the board
 
-In the 1.1.0 build, **Add idea** opens a card. Text and attachments save automatically. You can save a photo or voice note without typing.
+**Add idea** opens a card. Text and attachments save automatically. You can save a photo or voice note without typing.
 
 - **Photo** opens the system picker. Each idea can hold one photo. Catalyst stores a private JPEG copy up to 2048 pixels per side. The input limit is 64 MiB.
 - **Voice note** records up to 30 minutes with microphone permission. Stop and save, or discard. Leaving the app stops and saves an active recording. Tap **Play** to listen.
@@ -53,4 +53,4 @@ Run `.\gradlew.bat :app:assembleRelease`. On the original Windows signing accoun
 
 ## License
 
-Catalyst is released under the [MIT License](LICENSE). The Android app bundles [Doto](app/src/main/assets/licenses/Doto-OFL.txt) and [Space Grotesk](app/src/main/assets/licenses/SpaceGrotesk-OFL.txt) under the SIL Open Font License.
+Catalyst is released under the [MIT License](LICENSE). The Android app uses [Space Grotesk](app/src/main/assets/licenses/SpaceGrotesk-OFL.txt) throughout. The website also uses [Doto](docs/assets/Doto-OFL.txt). Both fonts are distributed under the SIL Open Font License.

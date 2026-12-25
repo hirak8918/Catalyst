@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -132,7 +133,7 @@ internal fun LinkPreview(url: String) = key(url) {
             .background(cream.copy(.08f), RoundedCornerShape(16.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(link.host, color = cream, fontSize = 15.sp, fontFamily = titleFace)
+        Text(link.host, color = cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val title = metadata?.title?.takeIf { it.isNotBlank() }
             ?: link.pathSegments.lastOrNull { it.isNotBlank() }?.replace('-', ' ')?.replace('_', ' ')
         if (title != null) Text(title, color = cream, maxLines = 2, overflow = TextOverflow.Ellipsis)

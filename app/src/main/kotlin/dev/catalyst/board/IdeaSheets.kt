@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -70,7 +71,8 @@ private fun Sheet(label: String, onClose: () -> Unit, content: @Composable Colum
 }
 
 private val headingStyle = TextStyle(
-    fontFamily = headline,
+    fontFamily = catalystFont,
+    fontWeight = FontWeight.Bold,
     fontSize = 23.sp,
     lineHeight = 29.sp,
     letterSpacing = .7.sp,
@@ -187,7 +189,7 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
         Modifier.fillMaxWidth().paper(paperColors[idea.color])
             .padding(start = 18.dp, end = 18.dp, top = if (compact) 8.dp else 16.dp, bottom = 8.dp),
     ) {
-        val titleStyle = TextStyle(color = ink, fontFamily = titleFace, fontSize = 25.sp, lineHeight = 30.sp)
+        val titleStyle = TextStyle(color = ink, fontFamily = catalystFont, fontWeight = FontWeight.SemiBold, fontSize = 25.sp, lineHeight = 30.sp)
         BasicTextField(
             value = idea.title,
             onValueChange = {
@@ -215,7 +217,7 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
             },
         )
         HorizontalDivider(color = ink.copy(.28f))
-        val bodyStyle = TextStyle(color = ink, fontSize = 17.sp, lineHeight = 25.sp)
+        val bodyStyle = TextStyle(color = ink, fontFamily = catalystFont, fontSize = 17.sp, lineHeight = 25.sp)
         BasicTextField(
             value = idea.body,
             onValueChange = {
@@ -241,7 +243,7 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
             },
         )
         warning?.let {
-            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = ink, fontFamily = titleFace)
+            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = ink, fontWeight = FontWeight.SemiBold)
         }
         HorizontalDivider(color = ink.copy(.24f))
         PaperSwatches(idea.color) { onChange(idea.copy(color = it)) }
@@ -289,7 +291,7 @@ private fun PaperSwatches(current: Int, onChoose: (Int) -> Unit) {
 private fun DeleteConfirmation(onCancel: () -> Unit, onDelete: () -> Unit) {
     Dialog(onDismissRequest = onCancel) {
         Column(Modifier.paper(cream).verticalScroll(rememberScrollState()).padding(22.dp)) {
-            Text("Delete idea?", color = ink, fontFamily = titleFace, fontSize = 24.sp)
+            Text("Delete idea?", color = ink, fontWeight = FontWeight.SemiBold, fontSize = 24.sp)
             Text(
                 "This removes the idea and its threads permanently. Other ideas stay on your board.",
                 Modifier.padding(top = 10.dp, bottom = 22.dp),
@@ -327,7 +329,7 @@ fun IdeaSearch(ideas: List<Idea>, onClose: () -> Unit, onPick: (Long) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Symbol(Mark.Search, ink)
-            val style = TextStyle(color = ink, fontSize = 18.sp)
+            val style = TextStyle(color = ink, fontFamily = catalystFont, fontSize = 18.sp)
             BasicTextField(
                 value = query,
                 onValueChange = { query = it.take(MAX_TITLE) },
@@ -360,7 +362,7 @@ fun IdeaSearch(ideas: List<Idea>, onClose: () -> Unit, onPick: (Long) -> Unit) {
                         Modifier.testTag("noResults").padding(top = 12.dp)
                             .semantics { liveRegion = LiveRegionMode.Polite },
                         color = cream,
-                        fontFamily = titleFace,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 19.sp,
                     )
                     if (ideas.isNotEmpty()) {
@@ -405,7 +407,7 @@ private fun IdeaRow(
                         }
                     },
                     color = cream,
-                    fontFamily = titleFace,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 18.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

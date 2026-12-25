@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -37,13 +38,13 @@ internal fun BoardMenu(model: BoardViewModel, board: Board, visible: Boolean, cl
     if (visible) {
         AlertDialog(
             onDismissRequest = close,
-            title = { Text("Board", fontFamily = titleFace) },
+            title = { Text("Board", fontWeight = FontWeight.SemiBold) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("${board.ideas.size} ideas  /  ${board.links.size} links", color = ink.copy(.7f))
                     val groups = board.ideas.mapNotNull { it.cluster }.distinct().sorted()
                     if (groups.isNotEmpty()) {
-                        Text("Zoom to cluster", fontFamily = titleFace, modifier = Modifier.padding(top = 16.dp))
+                        Text("Zoom to cluster", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
                         groups.forEach { name ->
                             TextButton({ close(); model.focusCluster(name) }) { Text(name) }
                         }

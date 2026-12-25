@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -129,7 +130,7 @@ internal fun LabelButton(
         horizontalArrangement = Arrangement.spacedBy(if (large) 10.dp else 6.dp),
     ) {
         if (mark != null) Symbol(mark, foreground, if (large) 25.dp else 20.dp)
-        Text(label, color = foreground, fontFamily = titleFace, fontSize = if (large) 18.sp else 16.sp)
+        Text(label, color = foreground, fontWeight = FontWeight.SemiBold, fontSize = if (large) 18.sp else 16.sp)
     }
 }
 
@@ -144,7 +145,7 @@ fun BoardHeader(onSearch: () -> Unit, onOverview: () -> Unit, onMenu: () -> Unit
             "CATALYST",
             modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { heading() },
             color = ink,
-            fontFamily = headline,
+            fontWeight = FontWeight.Bold,
             fontSize = with(LocalDensity.current) { 23.dp.toSp() },
             maxLines = 1,
         )
@@ -173,7 +174,7 @@ fun ConnectBar(source: Idea, onFinish: () -> Unit, modifier: Modifier = Modifier
             Text(
                 source.displayName.take(80),
                 color = ink,
-                fontFamily = titleFace,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 17.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -192,8 +193,8 @@ fun EmptyBoard(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("01", color = red, fontFamily = headline, fontSize = 74.sp, lineHeight = 76.sp)
-            Text("Your first idea", color = ink, fontFamily = titleFace, fontSize = 30.sp, textAlign = TextAlign.Center)
+            Text("01", color = red, fontWeight = FontWeight.Bold, fontSize = 74.sp, lineHeight = 76.sp)
+            Text("Your first idea", color = ink, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, textAlign = TextAlign.Center)
             Text("Write a thought, pin a photo or\nrecord a voice note.", color = ink.copy(.7f),
                 fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
         }

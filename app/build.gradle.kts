@@ -13,8 +13,8 @@ android {
     applicationId = "dev.catalyst.board"
     minSdk = 26
     targetSdk = 37
-    versionCode = 3
-    versionName = "1.1.0"
+    versionCode = 4
+    versionName = "1.1.1"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -30,10 +32,33 @@ internal val cream = Color(0xfffafafa)
 internal val field = Color(0xfff1f1ef)
 internal val red = Color(0xffc52a20)
 internal val signal = Color(0xffff5145)
-internal val titleFace = FontFamily(Font(R.font.space_medium,
-    variationSettings = FontVariation.Settings(FontVariation.weight(625))))
-internal val headline = FontFamily(Font(R.font.doto,
-    variationSettings = FontVariation.Settings(FontVariation.weight(900), FontVariation.Setting("ROND", 100f))))
+internal val catalystFont = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+        Font(R.font.space_medium, weight = weight,
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+    }
+)
+
+private val catalystType = with(Typography()) {
+    copy(
+        displayLarge = displayLarge.copy(fontFamily = catalystFont),
+        displayMedium = displayMedium.copy(fontFamily = catalystFont),
+        displaySmall = displaySmall.copy(fontFamily = catalystFont),
+        headlineLarge = headlineLarge.copy(fontFamily = catalystFont),
+        headlineMedium = headlineMedium.copy(fontFamily = catalystFont),
+        headlineSmall = headlineSmall.copy(fontFamily = catalystFont),
+        titleLarge = titleLarge.copy(fontFamily = catalystFont),
+        titleMedium = titleMedium.copy(fontFamily = catalystFont),
+        titleSmall = titleSmall.copy(fontFamily = catalystFont),
+        bodyLarge = bodyLarge.copy(fontFamily = catalystFont),
+        bodyMedium = bodyMedium.copy(fontFamily = catalystFont),
+        bodySmall = bodySmall.copy(fontFamily = catalystFont),
+        labelLarge = labelLarge.copy(fontFamily = catalystFont),
+        labelMedium = labelMedium.copy(fontFamily = catalystFont),
+        labelSmall = labelSmall.copy(fontFamily = catalystFont),
+    )
+}
+
 internal val snap = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 val paperColors = listOf(cream, Color(0xfff4dcd9), Color(0xffdbe7d9), Color(0xffdce5f3), Color(0xffe4e3e1))
@@ -41,6 +66,7 @@ val paperColors = listOf(cream, Color(0xfff4dcd9), Color(0xffdbe7d9), Color(0xff
 @Composable
 fun CatalystTheme(content: @Composable () -> Unit) {
     MaterialTheme(
+        typography = catalystType,
         colorScheme = lightColorScheme(
             primary = red,
             onPrimary = Color.White,
@@ -82,18 +108,18 @@ fun StickyPaper(idea: Idea, highlighted: Boolean, lifted: Boolean, modifier: Mod
     ) {
         if (idea.photo != null) {
             PinPhoto(idea.photo, Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(8.dp)))
-            if (caption.isNotBlank()) Text(caption, color = ink, fontFamily = titleFace,
+            if (caption.isNotBlank()) Text(caption, color = ink, fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (host != null) Symbol(Mark.Connect, red, 14.dp)
                 Text(host ?: "N° " + idea.id.toString().padStart(2, '0'), color = ink.copy(.7f),
-                    fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp,
+                    fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (idea.title.isNotBlank()) Text(idea.title, color = ink, fontSize = 18.sp,
-                    lineHeight = 21.sp, fontFamily = titleFace, maxLines = if (idea.body.isBlank()) 4 else 2,
+                    lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = if (idea.body.isBlank()) 4 else 2,
                     overflow = TextOverflow.Ellipsis)
                 if (idea.body.isNotBlank()) Text(idea.body.take(500), color = ink.copy(.81f), fontSize = 14.sp,
                     lineHeight = 18.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
@@ -102,7 +128,7 @@ fun StickyPaper(idea: Idea, highlighted: Boolean, lifted: Boolean, modifier: Mod
         if (idea.voice != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Symbol(Mark.Mic, red, 17.dp)
-                Text("Voice note", fontFamily = titleFace, color = ink, fontSize = 13.sp, maxLines = 1)
+                Text("Voice note", fontWeight = FontWeight.SemiBold, color = ink, fontSize = 13.sp, maxLines = 1)
             }
         }
     }

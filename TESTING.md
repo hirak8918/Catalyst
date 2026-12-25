@@ -1,5 +1,12 @@
 # Catalyst testing
 
+## Version 1.1.1
+
+- **Upgrade** — On a Pixel 7 Android 17 emulator, restored a sample board in 1.1.0 and installed the signed 1.1.1 APK over it. Five notes, five links, the photo and the Identity cluster remained. Both releases have the same signing certificate.
+- **Typography** — Checked the board, empty state, editor, menu, recording dialog, loaded link preview and exported PNG. The release APK contains one font, Space Grotesk. Host audio was disabled. No physical phone was tested.
+- **Checks** — All 13 local tests and 22 Android tests passed. Lint reported 0 errors and 8 warnings. Both APK signatures verified.
+- **Website** — Checked the gallery, APK and QR targets, and creator button in Chromium at 11 viewport sizes from 320 to 1920 pixels wide.
+
 ## Version 1.1.0
 
 Tested on a Pixel 7 Android 17 emulator with 3,584 MB RAM. The 2 GB setup stopped the initial instrumentation run under system memory pressure. The full suite passed with the larger configuration. No physical phone was tested.

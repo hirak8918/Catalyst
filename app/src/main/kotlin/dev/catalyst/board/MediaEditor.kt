@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -147,7 +148,7 @@ internal fun MediaEditor(idea: Idea, onChange: (Idea) -> Unit) = key(idea.id) {
     if (session.recording) {
         AlertDialog(
             onDismissRequest = { session.stop() },
-            title = { Text("Recording " + elapsed(session), fontFamily = titleFace) },
+            title = { Text("Recording " + elapsed(session), fontWeight = FontWeight.SemiBold) },
             text = { Text("Stops and saves when you leave the app or reach 30 minutes.") },
             confirmButton = {
                 TextButton(modifier = Modifier.testTag("saveVoice"), onClick = { session.stop() }) {
@@ -185,6 +186,6 @@ private fun MediaButton(modifier: Modifier, tag: String, mark: Mark, label: Stri
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         Symbol(mark, cream, 19.dp)
-        Text(label, color = cream, fontFamily = titleFace, fontSize = 14.sp)
+        Text(label, color = cream, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     }
 }

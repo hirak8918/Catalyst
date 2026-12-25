@@ -1,7 +1,6 @@
 package dev.catalyst.board
 
 import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 
 // Batch small papers on one surface, without text layouts, shadows, individual
@@ -34,10 +34,12 @@ internal fun Miniatures(
     onTap: (Long) -> Unit,
     onMove: (Long, Float, Float) -> Unit,
 ) {
-    val title = remember {
+    val resources = LocalResources.current
+    val title = remember(resources) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ink.toArgb()
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = resources.getFont(R.font.space_medium)
+            fontVariationSettings = "'wght' 600"
         }
     }
     Canvas(Modifier.fillMaxSize()) {

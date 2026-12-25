@@ -1,6 +1,5 @@
 package dev.catalyst.board
 
-import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.foundation.Canvas
@@ -18,6 +17,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,7 +41,7 @@ internal fun ClusterPicker(current: String?, names: List<String>, choose: (Strin
     }
     AlertDialog(
         onDismissRequest = { editing = false },
-        title = { Text("Cluster", fontFamily = titleFace) },
+        title = { Text("Cluster") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Group related ideas in a named area on your board.")
@@ -71,9 +71,10 @@ internal fun ClusterPicker(current: String?, names: List<String>, choose: (Strin
 internal fun ClusterRegions(ideas: List<Idea>, camera: State<Camera>, drag: State<PaperDrag?>) {
     val groups = remember(ideas) { ideas.filter { it.cluster != null }.groupBy { it.cluster!! } }
     if (groups.isEmpty()) return
-    val label = remember { TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
+    val resources = LocalResources.current
+    val label = remember(resources) { TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
         color = ink.toArgb()
-        typeface = Typeface.MONOSPACE
+        typeface = resources.getFont(R.font.space_medium)
     } }
     Canvas(Modifier.fillMaxSize()) {
         val cam = camera.value

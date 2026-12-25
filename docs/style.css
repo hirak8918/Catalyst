@@ -146,7 +146,13 @@ details p { padding-bottom: 20px }
 footer { gap: var(--gap); padding: 24px 0; font-size: .94rem }
 .wordmark { margin-right: auto; gap: 9px; font-size: 1.4rem }
 .wordmark img { filter: brightness(0) invert(1) }
-footer svg { transform: rotate(-90deg) }
+footer a:last-child svg { transform: rotate(-90deg) }
+.creator {
+  gap: 10px; padding: 0 17px; border-radius: 999px;
+  background: var(--card); color: var(--ink); font-weight: 625;
+  transition: background var(--press), color var(--press);
+}
+.creator svg { width: 17px; height: 17px }
 dialog:not([open]) { display: none }
 dialog { border: none; padding: 0; max-height: 100%; max-width: 100%; background: transparent; color: var(--card); overflow: visible }
 dialog::backdrop { background: rgb(10 10 11 / 94%) }
@@ -163,6 +169,7 @@ html:has(dialog[open]) { overflow: hidden }
 @media (hover: hover) {
   nav a:hover, .identity a:hover { color: var(--accent) }
   .info a:hover, summary:hover { color: var(--light-accent) }
+  .info .creator:hover { color: var(--card); background: var(--accent) }
   .download:hover { background: var(--accent) }
   .scan:hover, .paging button:hover, .close:hover { background: var(--ink); color: var(--card) }
 }
@@ -200,7 +207,8 @@ html:has(dialog[open]) { overflow: hidden }
   h2 { margin-bottom: 22px }
   .code { display: none }
   summary { font-size: 1rem }
-  footer { font-size: .86rem; gap: 14px; padding: 16px 0 }
+  footer { flex-wrap: wrap; font-size: .86rem; gap: 14px; padding: 22px 0 16px }
+  .creator { order: -1; width: 100%; font-size: .95rem; min-height: 48px }
   .wordmark { font-size: 0; gap: 0 }
   footer a:last-child { width: 36px }
 }
