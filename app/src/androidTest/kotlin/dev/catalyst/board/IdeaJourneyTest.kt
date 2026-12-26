@@ -2,6 +2,7 @@ package dev.catalyst.board
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -20,6 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.core.app.ApplicationProvider
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +61,31 @@ class IdeaJourneyTest {
             check(snapshot)
         }
         return snapshot
+    }
+
+    @Test
+    fun trailingAddAndStableDockDuringRapidSwitches() {
+        start()
+        fun targets() = Page.entries.map { node("tab${it.name}").fetchSemanticsNode().boundsInRoot }
+        val dock = targets()
+        val add = node("add").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val trailing = dock.last()
+        if (trailing.center.x > dock.first().center.x) assertTrue(add.left > dock[1].right)
+        else assertTrue(add.right < dock[1].left)
+        assertTrue(add.bottom < trailing.top)
+        compose.mainClock.autoAdvance = false
+        try {
+            for (tab in listOf("tabProfile", "tabBoards", "tabCanvas")) {
+                click(tab)
+                compose.mainClock.advanceTimeBy(64)
+                node(tab).assertIsSelected()
+                assertEquals(dock, targets())
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        click("add")
+        node("title").assertIsDisplayed()
     }
 
     @Test

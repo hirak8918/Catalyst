@@ -4,7 +4,7 @@ Capture an idea. Connect the dots.
 
 [Visit the Catalyst website](https://hirak8918.github.io/Catalyst/) · [Download the Android APK](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk)
 
-Catalyst is a local-first Android workspace for sudden ideas. Collect notes, photos, recordings and links on separate boards. Connect related cards and explore your work on a map. The screenshots below show Catalyst 1.1.2 on an Android emulator.
+Catalyst is a local-first Android workspace for sudden ideas. Collect notes, photos, recordings and links on separate boards. Connect related cards and explore your work on a map. The screenshots below show Catalyst 1.1.3 on an Android emulator.
 
 <p>
   <img src="screenshots/connected.png" width="32%" alt="Five ideas linked on the board with a photo and an Identity cluster">
@@ -12,21 +12,21 @@ Catalyst is a local-first Android workspace for sudden ideas. Collect notes, pho
   <img src="screenshots/profile.png" width="32%" alt="Profile name, idea map and totals">
 </p>
 
-[Browse screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.1.2/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
+[Browse screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.1.3/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
 
 ## Install and update
 
 On Android 8.0 or later, [download Catalyst.apk](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk). Open the download, allow installation from that app if Android asks, then tap **Install**. You can turn the installation permission off again afterward.
 
-**Coming from v1.1.1 or earlier?** Install v1.1.2 manually over your existing app. Your ideas move into **My board**. Keep Catalyst installed throughout the update. Uninstalling or clearing app data removes all your boards. The debug APK installs separately.
+**Coming from v1.1.1 or earlier?** Install v1.1.3 manually over your existing app. Your ideas move into **My board**. Keep Catalyst installed throughout the update. Uninstalling or clearing app data removes all your boards. The debug APK installs separately.
 
-Starting with v1.1.2, the release app checks GitHub for a new stable version when opened or resumed, at most once every 24 hours. You can also check manually in **Profile**. The check sends no board data. Debug builds check only on request.
+Starting with v1.1.2, the release app checks GitHub for a new stable version when opened or resumed, at most once every 24 hours. You can also use **Profile → Check for updates** at any time. The check sends no board data. Debug builds check only on request.
 
 Tap **Update now** to download the APK. Catalyst checks the file size, SHA-256 digest, package name, version and signing certificate. If prompted, allow installs from Catalyst in Android settings, then confirm the update in Android.
 
 ## Get around
 
-- **Canvas** opens your active board. Tap **+** to add an idea. Text and attachments save automatically. A photo or voice note can stand alone.
+- **Canvas** opens your active board. Tap **+** at the lower right above the dock to add an idea. Text and attachments save automatically. A photo or voice note can stand alone.
 - **Boards** shows a preview and idea count for each board. Tap **Create** to name a new one, or tap a board to switch to it.
 - **Profile** shows your totals and an interactive map. Tap a point to jump to a board or idea. Choose **Add profile name** to put your name or handle on the card. It stays on your device until you share the PNG. Clear the field and save to hide your name. The image includes your totals and graph, with no board names, idea titles, note text or attachments.
 

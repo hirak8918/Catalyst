@@ -1,5 +1,19 @@
 # Catalyst testing
 
+## Version 1.1.3
+
+- **Automation** — 18 local and 33 Android tests passed. Both builds succeeded. Lint reported 0 errors and 8 warnings.
+- **Navigation** — The new test checks that Add sits above the trailing edge of the dock and opens the editor. It switches to Profile, Boards and Canvas 64 ms apart, checks the selected tab and verifies that all three tap targets keep their bounds.
+- **Upgrade** — Installed the signed 1.1.3 APK over 1.1.2 on a Pixel 7 Android 17 emulator. The same signing certificate was used. All five ideas, the photo, the Identity cluster and five links remained.
+- **Frame timing** — On the same five-card board, warmed up with two cycles of Boards → Profile → Canvas, reset Android `gfxinfo`, then ran five cycles with a 650 ms pause between taps. The emulator used SwiftShader software rendering. One run per build gives a rough comparison only. Both runs missed frame deadlines. No physical phone was tested.
+
+| Release | Frames | Median | 95th percentile | Janky frames | High input latency |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.1.2 | 240 | 65 ms | 150 ms | 95.00% | 33 |
+| 1.1.3 | 318 | 48 ms | 89 ms | 79.87% | 160 |
+
+The new animation produced more frames and lower median frame times. Android also counted more high-input-latency frames, so this test cannot establish a touch latency improvement.
+
 ## Version 1.1.2
 
 - **Automation** — 18 local tests and 32 Android tests passed. Debug and release builds succeeded. Lint reported 0 errors and 8 warnings. Device tests used a Pixel 7 Android 17 emulator with host audio disabled.

@@ -1,9 +1,11 @@
 package dev.catalyst.board
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.selection.selectable
@@ -17,7 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -31,30 +40,54 @@ internal enum class Page(val mark: Mark) {
 }
 
 @Composable
-internal fun NavigationPill(page: Page, enabled: Boolean, add: () -> Unit, select: (Page) -> Unit) {
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 420.dp).fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).shadow(6.dp, CircleShape).background(ink).padding(5.dp).selectableGroup()) {
+internal fun AddIdeaButton(enabled: Boolean, add: () -> Unit) {
+    Box(Modifier.size(56.dp).testTag("add").semantics { contentDescription = "Add idea" }
+        .action(add, enabled).shadow(4.dp, CircleShape).background(red), contentAlignment = Alignment.Center) {
+        Symbol(Mark.Plus, Color.White, 28.dp)
+    }
+}
+
+@Composable
+internal fun NavigationPill(page: Page, enabled: Boolean, select: (Page) -> Unit) {
+    val position = animateFloatAsState(page.ordinal.toFloat(),
+        spring(dampingRatio = 1f, stiffness = 680f, visibilityThreshold = .002f), label = "Selected tab")
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 348.dp).fillMaxWidth()
+        .shadow(6.dp, CircleShape).background(ink).padding(5.dp).selectableGroup()) {
+        Row(Modifier.fillMaxWidth()) {
             for (tab in Page.entries) {
-                val active = page == tab
-                val fill by animateColorAsState(if (active) cream else Color.Transparent, label = "Tab")
-                Column(Modifier.weight(1f).clip(CircleShape).background(fill)
-                    .testTag("tab${tab.name}").selectable(active, enabled, Role.Tab) { select(tab) }
-                    .heightIn(min = 56.dp).padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center) {
-                    Symbol(tab.mark, if (active) red else cream, 20.dp)
-                    Text(tab.name, color = if (active) ink else cream, fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TabLabel(tab, false, Modifier.weight(1f).clip(CircleShape)
+                    .testTag("tab${tab.name}").selectable(page == tab, enabled, Role.Tab) { select(tab) })
+            }
+        }
+        // Clip a second, purely visual row so labels stay legible halfway between tabs.
+        // Read the animation only while drawing. The tab geometry and hit targets never move.
+        Row(Modifier.matchParentSize().clearAndSetSemantics {}.graphicsLayer().drawWithCache {
+            val slot = size.width / Page.entries.size
+            val window = Path()
+            val radius = CornerRadius(size.height / 2)
+            onDrawWithContent {
+                val left = if (layoutDirection == LayoutDirection.Ltr) slot * position.value
+                    else size.width - slot * (position.value + 1)
+                window.rewind()
+                window.addRoundRect(RoundRect(left, 0f, left + slot, size.height, radius))
+                clipPath(window) {
+                    drawRect(cream)
+                    this@onDrawWithContent.drawContent()
                 }
             }
+        }) {
+            for (tab in Page.entries) TabLabel(tab, true, Modifier.weight(1f))
         }
-        if (page == Page.Canvas) {
-            Box(Modifier.size(62.dp).testTag("add").semantics { contentDescription = "Add idea" }
-                .action(add, enabled).shadow(5.dp, CircleShape).background(red), contentAlignment = Alignment.Center) {
-                Symbol(Mark.Plus, Color.White, 30.dp)
-            }
-        }
+    }
+}
+
+@Composable
+private fun TabLabel(tab: Page, active: Boolean, modifier: Modifier) {
+    Column(modifier.heightIn(min = 56.dp).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Symbol(tab.mark, if (active) red else cream, 20.dp)
+        Text(tab.name, color = if (active) ink else cream, fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -69,7 +102,7 @@ internal fun PageTitle(label: String, action: @Composable () -> Unit) {
 
 @Composable
 internal fun BoardsPage(boards: List<BoardSummary>, active: Long, modifier: Modifier,
-                        create: (String) -> Unit, open: (Long) -> Unit) {
+                        scroll: LazyGridState, create: (String) -> Unit, open: (Long) -> Unit) {
     var creating by rememberSaveable { mutableStateOf(false) }
     Column(modifier.widthIn(max = 800.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
         PageTitle("Boards") {
@@ -86,7 +119,7 @@ internal fun BoardsPage(boards: List<BoardSummary>, active: Long, modifier: Modi
                 }
             }
         } else {
-            LazyVerticalGrid(GridCells.Adaptive(152.dp), contentPadding = PaddingValues(vertical = 8.dp),
+            LazyVerticalGrid(GridCells.Adaptive(152.dp), state = scroll, contentPadding = PaddingValues(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(boards, key = { it.id }) { board ->
                     val selected = active == board.id

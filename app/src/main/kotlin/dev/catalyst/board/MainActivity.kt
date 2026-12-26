@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.view.WindowCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -87,7 +89,7 @@ private fun Workspace(model: BoardViewModel, board: Board, checkUpdates: () -> U
     val draft = model.draft
     val covered = draft != null || searching
     val activity = LocalActivity.current
-    SideEffect {
+    LaunchedEffect(activity, covered) {
         activity?.window?.let {
             val bars = WindowCompat.getInsetsController(it, it.decorView)
             bars.isAppearanceLightStatusBars = !covered
@@ -99,6 +101,8 @@ private fun Workspace(model: BoardViewModel, board: Board, checkUpdates: () -> U
 
     BackHandler(enabled = page != Page.Canvas) { page = Page.Canvas }
     BackHandler(enabled = source != null && !covered) { model.finishConnecting() }
+    val boardScroll = rememberLazyGridState()
+    val profileScroll = rememberLazyListState()
     Column(
         Modifier.fillMaxSize()
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
@@ -108,10 +112,10 @@ private fun Workspace(model: BoardViewModel, board: Board, checkUpdates: () -> U
         if (model.switching) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else when (page) {
-            Page.Boards -> BoardsPage(model.boards, model.activeBoardId, Modifier.weight(1f),
+            Page.Boards -> BoardsPage(model.boards, model.activeBoardId, Modifier.weight(1f), boardScroll,
                 create = { model.createBoard(it); page = Page.Canvas },
                 open = { model.openBoard(it); page = Page.Canvas })
-            Page.Profile -> ProfilePage(model.boards, checkUpdates, Modifier.weight(1f)) { id, idea ->
+            Page.Profile -> ProfilePage(model.boards, checkUpdates, Modifier.weight(1f), profileScroll) { id, idea ->
                 model.openBoard(id, idea)
                 page = Page.Canvas
             }
@@ -139,12 +143,17 @@ private fun Workspace(model: BoardViewModel, board: Board, checkUpdates: () -> U
                         )
                     }
                 }
+                if (source == null) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.CenterEnd) {
+                        AddIdeaButton(!model.busy, model::add)
+                    }
+                }
             }
         }
         if (source != null) {
             ConnectBar(source, model::finishConnecting, Modifier.padding(top = 8.dp, bottom = 16.dp))
         } else {
-            NavigationPill(page, !model.switching && !model.busy, model::add) { page = it }
+            NavigationPill(page, !model.switching && !model.busy) { page = it }
         }
     }
 

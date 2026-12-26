@@ -3,7 +3,6 @@
 package dev.catalyst.board
 
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -18,8 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -82,14 +84,19 @@ fun CatalystTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun BoardSurface(modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxSize().background(field)) {
+    Spacer(modifier.fillMaxSize().background(field).drawWithCache {
         val interval = 22.dp.toPx()
-        for (i in 0..(size.width / interval).toInt()) {
-            for (j in 0..(size.height / interval).toInt()) {
-                drawCircle(ink.copy(.17f), .85.dp.toPx(), Offset((i + .5f) * interval, (j + .5f) * interval))
+        val diameter = 1.7.dp.toPx()
+        val bounds = size
+        val dots = buildList {
+            for (i in 0..(bounds.width / interval).toInt()) {
+                for (j in 0..(bounds.height / interval).toInt()) {
+                    add(Offset((i + .5f) * interval, (j + .5f) * interval))
+                }
             }
         }
-    }
+        onDrawBehind { drawPoints(dots, PointMode.Points, ink.copy(.17f), diameter, StrokeCap.Round) }
+    })
 }
 
 internal fun Modifier.paper(color: Color, highlighted: Boolean = false): Modifier {

@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
@@ -98,17 +99,28 @@ internal fun normalizePhoto(context: Context, source: File): String {
     }
 }
 
+// Media names are unique and files are immutable. Only keep board-size thumbnails.
+private const val pinSize = 384
+private val thumbnails = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+}
+
 @Composable
 internal fun PinPhoto(name: String, modifier: Modifier) {
-    Photo(name, modifier, 384, ContentScale.Crop)
+    Photo(name, modifier, pinSize, ContentScale.Crop)
 }
 
 @Composable
 internal fun Photo(name: String, modifier: Modifier, maxSide: Int, scale: ContentScale) = key(name) {
     val context = LocalContext.current
-    val photo by produceState<Result<Bitmap>?>(null, maxSide) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { checkNotNull(loadPhoto(context, name, maxSide)) }
+    val cached = if (maxSide == pinSize) thumbnails.get(name) else null
+    val photo by produceState<Result<Bitmap>?>(cached?.let { Result.success(it) }, maxSide) {
+        if (cached == null) value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bitmap = checkNotNull(loadPhoto(context, name, maxSide))
+                if (maxSide == pinSize) thumbnails.put(name, bitmap)
+                bitmap
+            }
         }
     }
     val image = photo?.getOrNull()

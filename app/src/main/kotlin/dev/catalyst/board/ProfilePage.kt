@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -37,7 +38,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ProfilePage(boards: List<BoardSummary>, checkUpdates: () -> Unit, modifier: Modifier,
-                         open: (Long, Long?) -> Unit) {
+                         scroll: LazyListState, open: (Long, Long?) -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("profile", Context.MODE_PRIVATE) }
     var name by remember(prefs) { mutableStateOf(prefs.getString("name", "").orEmpty()) }
@@ -65,7 +66,7 @@ internal fun ProfilePage(boards: List<BoardSummary>, checkUpdates: () -> Unit, m
     var failed by remember { mutableStateOf(false) }
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
     LazyColumn(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 10.dp)) {
+        state = scroll, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 10.dp)) {
         item {
             PageTitle("Profile") {
                 LabelButton("Share PNG", "shareProfile", {
