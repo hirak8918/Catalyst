@@ -3,8 +3,10 @@ package dev.catalyst.board
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
@@ -24,6 +26,23 @@ class BoardViewModel(
 ) : ViewModel() {
     var board by mutableStateOf<Board?>(null)
         private set
+    var activeBoardId by mutableLongStateOf(1L)
+        private set
+    var switching by mutableStateOf(false)
+        private set
+    private var directory by mutableStateOf<List<BoardSummary>>(emptyList())
+    val activeBoardName: String? get() = directory.firstOrNull { it.id == activeBoardId }?.name
+
+    // The active board may have pending writes, so reflect its in-memory edits immediately.
+    val boards: List<BoardSummary> by derivedStateOf {
+        val current = board ?: return@derivedStateOf emptyList()
+        directory.map { summary ->
+            if (summary.id != activeBoardId) summary else summary.copy(
+                ideas = current.ideas.map { MapIdea(it.id, it.title, it.color, it.cluster, it.x, it.y) },
+                links = current.links,
+            )
+        }
+    }
     var draft by mutableStateOf<Idea?>(null)
         private set
     var isNew by mutableStateOf(false)
@@ -77,10 +96,15 @@ class BoardViewModel(
             }
         }
         enqueue {
-            val saved = store.load()
-            store.cleanMedia(saved)
-            lastCamera = saved.camera
-            board = saved
+            val data = store.workspace()
+            store.cleanMedia()
+            showWorkspace(data)
+            val saved = data.board
+            if ((state.get<Long>("boardId") ?: 1L) != activeBoardId) {
+                edit(null)
+                finishConnecting()
+                return@enqueue
+            }
             draft = saved.ideas.find { it.id == state.get<Long>("editor") }
             isNew = draft != null && state.get<Boolean>("new") == true
             source = saved.ideas.find { it.id == state.get<Long>("source") }?.id
@@ -95,13 +119,57 @@ class BoardViewModel(
 
     fun retry() { retries.trySend(Unit) }
 
+    private fun showWorkspace(data: WorkspaceData) {
+        activeBoardId = data.activeId
+        directory = data.summaries
+        lastCamera = data.board.camera
+        board = data.board
+        action = null
+        generation++
+    }
+
+    fun createBoard(name: String) {
+        val clean = name.trim()
+        if (clean.isBlank() || clean.length > MAX_BOARD_NAME || boards.any { it.name.equals(clean, true) }) return
+        selectBoard(create = clean)
+    }
+
+    fun openBoard(id: Long, ideaId: Long? = null) {
+        if (boards.none { it.id == id }) return
+        selectBoard(id = id, ideaId = ideaId)
+    }
+
+    private fun selectBoard(id: Long? = null, create: String? = null, ideaId: Long? = null) {
+        if (board == null || switching || busy || draft != null) return
+        finishConnecting()
+        flush()
+        if (id == activeBoardId) {
+            if (ideaId != null) locate(ideaId)
+            return
+        }
+        // The same FIFO as autosave drains the old board before changing the write target.
+        switching = true
+        enqueue {
+            showWorkspace(store.workspace(id, create))
+            state["boardId"] = activeBoardId
+            if (ideaId != null) locate(ideaId)
+            switching = false
+        }
+    }
+
+    private fun ensureFirstBoard() {
+        if (directory.isEmpty()) {
+            directory = listOf(BoardSummary(activeBoardId, FIRST_BOARD, emptyList(), emptySet()))
+        }
+    }
+
     fun viewport(w: Float, h: Float) {
         width = w
         height = h
     }
 
     fun camera(next: Camera) {
-        if (busy) return
+        if (busy || switching || directory.isEmpty()) return
         val current = board ?: return
         if (next == current.camera) return
         board = current.copy(camera = next)
@@ -122,7 +190,7 @@ class BoardViewModel(
 
     fun add() {
         val current = board ?: return
-        if (draft != null || source != null) return
+        if (busy || switching || draft != null || source != null) return
         val (x, y) = current.freeSpot()
         val id = (current.ideas.maxOfOrNull { it.id } ?: 0L) + 1
         val now = System.currentTimeMillis()
@@ -132,6 +200,7 @@ class BoardViewModel(
     private fun edit(idea: Idea?, creating: Boolean = false) {
         draft = idea
         isNew = creating
+        state["boardId"] = activeBoardId
         state["editor"] = idea?.id
         state["new"] = creating
     }
@@ -158,6 +227,7 @@ class BoardViewModel(
         val old = current.ideas.find { it.id == idea.id }
         if (old == idea) return
         val saved = idea.copy(updatedAt = System.currentTimeMillis())
+        ensureFirstBoard()
         draft = saved
         board = current.copy(ideas = if (old == null) current.ideas + saved else
             current.ideas.map { if (it.id == saved.id) saved else it })
@@ -180,6 +250,7 @@ class BoardViewModel(
     }
 
     fun tap(id: Long) {
+        if (busy || switching) return
         val current = board ?: return
         val target = current.ideas.find { it.id == id } ?: return
         val from = source
@@ -233,6 +304,7 @@ class BoardViewModel(
     }
 
     fun move(id: Long, x: Float, y: Float) {
+        if (busy || switching) return
         val current = board ?: return
         val now = System.currentTimeMillis()
         board = current.copy(ideas = current.ideas.map {
@@ -242,7 +314,7 @@ class BoardViewModel(
     }
 
     internal fun transfer(context: Context, task: BoardTask, uri: Uri) {
-        if (busy || draft != null || source != null) return
+        if (busy || switching || draft != null || source != null) return
         val snapshot = board ?: return
         flush()
         busy = true
@@ -255,6 +327,7 @@ class BoardViewModel(
                     BoardTask.Restore -> {
                         val restored = BoardFiles.restore(context, uri)
                         store.replace(restored)
+                        ensureFirstBoard()
                         lastCamera = restored.camera
                         action = null
                         generation++

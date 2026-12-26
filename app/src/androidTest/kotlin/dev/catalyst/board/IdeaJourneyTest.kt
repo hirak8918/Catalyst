@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -57,6 +59,43 @@ class IdeaJourneyTest {
             check(snapshot)
         }
         return snapshot
+    }
+
+    @Test
+    fun boardsAndProfileFollowNavigation() {
+        start()
+        compose.onNodeWithText("Add your first idea").assertIsDisplayed()
+        click("tabBoards")
+        click("createBoard")
+        node("confirmCreate").assertIsNotEnabled()
+        node("boardName").performTextInput("Studio")
+        click("confirmCreate")
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("boardName").fetchSemanticsNodes().isEmpty() &&
+            compose.onAllNodesWithTag("overview").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Studio").assertIsDisplayed()
+        click("add")
+        node("title").performTextInput("Secret title")
+        click("save")
+        click("tabProfile")
+        node("profileMap").assertContentDescriptionContains("Ideas 1, boards 1, links 0", substring = true)
+        val original = context.getSharedPreferences("profile", Context.MODE_PRIVATE).getString("name", "").orEmpty()
+        click("editProfileName")
+        node("profileName").performTextReplacement("Alex")
+        click("saveProfileName")
+        click("tabBoards")
+        click("tabProfile")
+        node("profileMap").assertContentDescriptionEquals("Alex. Catalyst. Ideas 1, boards 1, links 0")
+        click("editProfileName")
+        node("profileName").performTextReplacement(original)
+        click("saveProfileName")
+        node("shareProfile").assertIsDisplayed()
+        click("tabBoards")
+        click("createBoard")
+        node("boardName").performTextInput("studio")
+        node("confirmCreate").assertIsNotEnabled()
+        compose.onNodeWithText("Cancel").performClick()
+        click("board1")
+        node("idea1").assertIsDisplayed()
     }
 
     @Test

@@ -8,6 +8,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +25,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -29,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.util.Locale
+import kotlin.math.sqrt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -148,13 +157,21 @@ internal fun MediaEditor(idea: Idea, onChange: (Idea) -> Unit) = key(idea.id) {
     if (session.recording) {
         AlertDialog(
             onDismissRequest = { session.stop() },
-            title = { Text("Recording " + elapsed(session), fontWeight = FontWeight.SemiBold) },
-            text = { Text("Stops and saves when you leave the app or reach 30 minutes.") },
-            confirmButton = {
-                TextButton(modifier = Modifier.testTag("saveVoice"), onClick = { session.stop() }) {
-                    Symbol(Mark.Stop, red, 18.dp)
-                    Text(" Stop & save")
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RecordingLight()
+                    Text("Recording " + elapsed(session), fontWeight = FontWeight.SemiBold)
                 }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    VoiceMeter(session)
+                    Text("Stops and saves when you leave the app or reach 30 minutes.")
+                }
+            },
+            confirmButton = {
+                LabelButton("Stop & save", "saveVoice", { session.stop() },
+                    mark = Mark.Stop, color = red, foreground = cream)
             },
             dismissButton = {
                 TextButton(modifier = Modifier.testTag("discardVoice"), onClick = { session.stop(discard = true) }) {
@@ -164,6 +181,50 @@ internal fun MediaEditor(idea: Idea, onChange: (Idea) -> Unit) = key(idea.id) {
         )
     }
 }
+
+@Composable
+private fun RecordingLight() {
+    val pulse = rememberInfiniteTransition(label = "Recording")
+    val radius by pulse.animateFloat(
+        initialValue = .55f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(680), RepeatMode.Reverse), label = "Mic active",
+    )
+    Canvas(Modifier.size(22.dp)) {
+        drawCircle(red.copy(.2f), size.width * radius / 2)
+        drawCircle(red, size.width * .25f)
+    }
+}
+
+@Composable
+private fun VoiceMeter(session: VoiceSession) {
+    val levels = remember(session) { FloatArray(40) }
+    var cursor by remember(session) { mutableIntStateOf(0) }
+    LaunchedEffect(session) {
+        while (session.recording) {
+            levels[cursor] = microphoneLevel(session.peakAmplitude())
+            cursor = (cursor + 1) % levels.size
+            delay(70)
+        }
+    }
+    Canvas(Modifier.fillMaxWidth().height(76.dp).testTag("voiceMeter")
+        .background(ink, RoundedCornerShape(14.dp)).padding(12.dp)) {
+        val step = size.width / levels.size
+        val width = minOf(step * .60f, 3.dp.toPx())
+        for (i in levels.indices) {
+            val x = (i + .5f) * step
+            val level = levels[(cursor + i) % levels.size]
+            val height = (size.height - width) * level / 2
+            val color = if (i == levels.lastIndex) signal else cream.copy(.3f + .7f * level)
+            if (height < .5f) {
+                drawCircle(color, width / 2, Offset(x, center.y))
+            } else {
+                drawLine(color, Offset(x, center.y - height), Offset(x, center.y + height), width, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+internal fun microphoneLevel(amplitude: Int): Float = sqrt(amplitude.coerceIn(0, 32767) / 32767f)
 
 @Composable
 private fun elapsed(session: VoiceSession): String {
@@ -185,7 +246,7 @@ private fun MediaButton(modifier: Modifier, tag: String, mark: Mark, label: Stri
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        Symbol(mark, cream, 19.dp)
+        Symbol(mark, if (mark == Mark.Mic) signal else cream, 19.dp)
         Text(label, color = cream, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     }
 }

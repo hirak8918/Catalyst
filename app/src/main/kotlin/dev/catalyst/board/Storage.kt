@@ -16,7 +16,9 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.Closeable
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -27,9 +29,8 @@ const val MAX_CLUSTER = 60
 const val MAX_TITLE = 512
 const val MAX_BODY = 200_000
 
-@Entity(tableName = "ideas")
 data class Idea(
-    @PrimaryKey val id: Long,
+    val id: Long,
     val title: String,
     val body: String,
     val color: Int,
@@ -48,15 +49,6 @@ internal val Idea.displayName get() = title.ifBlank {
     body.take(100).ifBlank { if (photo != null) "Photo" else "Voice note" }
 }
 
-@Entity(
-    tableName = "links",
-    primaryKeys = ["a", "b"],
-    foreignKeys = [
-        ForeignKey(Idea::class, ["id"], ["a"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(Idea::class, ["id"], ["b"], onDelete = ForeignKey.CASCADE),
-    ],
-    indices = [Index("b")],
-)
 data class Link(val a: Long, val b: Long) {
     init {
         require(a < b) { "A thread needs two different IDs in ascending order" }
@@ -80,44 +72,128 @@ fun searchIdeas(ideas: List<Idea>, query: String): List<Idea> {
     return if (term.isEmpty()) ideas else ideas.filter { it.title.contains(term, ignoreCase = true) }
 }
 
-@Entity(tableName = "viewport")
-internal data class Viewport(@Embedded val camera: Camera, @PrimaryKey val id: Int = 1)
+const val MAX_BOARD_NAME = 60
+internal const val FIRST_BOARD = "My board"
+
+data class MapIdea(
+    val id: Long, val title: String, val color: Int, val cluster: String?, val x: Float, val y: Float,
+)
+
+data class BoardSummary(val id: Long, val name: String, val ideas: List<MapIdea>, val links: Set<Link>)
+
+internal data class WorkspaceData(val activeId: Long, val board: Board, val summaries: List<BoardSummary>)
+
+@Entity(tableName = "boards")
+internal data class SavedBoard(
+    @PrimaryKey val id: Long,
+    val name: String,
+    val active: Boolean = true,
+    @Embedded val camera: Camera = Camera(),
+)
+
+// Note IDs are local to a board, including IDs inside previously exported backups.
+@Entity(
+    tableName = "board_ideas",
+    primaryKeys = ["boardId", "id"],
+    foreignKeys = [ForeignKey(SavedBoard::class, ["id"], ["boardId"], onDelete = ForeignKey.CASCADE)],
+)
+internal data class SavedIdea(val boardId: Long, @Embedded val idea: Idea)
+
+@Entity(
+    tableName = "board_links",
+    primaryKeys = ["boardId", "a", "b"],
+    foreignKeys = [
+        ForeignKey(SavedIdea::class, ["boardId", "id"], ["boardId", "a"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(SavedIdea::class, ["boardId", "id"], ["boardId", "b"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("boardId", "b")],
+)
+internal data class SavedLink(val boardId: Long, @Embedded val link: Link)
+
+internal data class SummaryIdea(val boardId: Long, @Embedded val idea: MapIdea)
 
 @Dao
 internal interface BoardDao {
-    @Query("SELECT * FROM ideas ORDER BY createdAt, id")
-    suspend fun ideas(): List<Idea>
+    @Query("SELECT * FROM boards ORDER BY id")
+    suspend fun boards(): List<SavedBoard>
 
-    @Query("SELECT * FROM links")
-    suspend fun links(): List<Link>
+    @Query("SELECT * FROM boards WHERE active = 1 LIMIT 1")
+    suspend fun active(): SavedBoard?
 
-    @Query("SELECT * FROM viewport WHERE id = 1")
-    suspend fun viewport(): Viewport?
+    @Query("UPDATE boards SET active = (id = :id)")
+    suspend fun select(id: Long)
+
+    @Insert
+    suspend fun create(board: SavedBoard)
+
+    @Query("SELECT id, title, body, color, x, y, rotation, createdAt, updatedAt, photo, voice, cluster FROM board_ideas WHERE boardId = :boardId ORDER BY createdAt, id")
+    suspend fun ideas(boardId: Long): List<Idea>
+
+    @Query("SELECT a,b FROM board_links WHERE boardId = :boardId")
+    suspend fun links(boardId: Long): List<Link>
+
+    @Query("SELECT boardId, id, title, color, cluster, x, y FROM board_ideas WHERE boardId != :active ORDER BY boardId, createdAt, id")
+    suspend fun mapIdeas(active: Long): List<SummaryIdea>
+
+    @Query("SELECT * FROM board_links WHERE boardId != :active")
+    suspend fun mapLinks(active: Long): List<SavedLink>
+
+    @Query("SELECT photo FROM board_ideas WHERE photo IS NOT NULL UNION SELECT voice FROM board_ideas WHERE voice IS NOT NULL")
+    suspend fun attachments(): List<String>
 
     // REPLACE deletes the old row, which would also delete all its threads.
     @Upsert
-    suspend fun save(idea: Idea)
+    suspend fun save(idea: SavedIdea)
 
-    @Query("UPDATE ideas SET x = :x, y = :y, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun move(id: Long, x: Float, y: Float, updatedAt: Long)
+    @Query("UPDATE board_ideas SET x = :x, y = :y, updatedAt = :updatedAt WHERE boardId = :boardId AND id = :id")
+    suspend fun move(boardId: Long, id: Long, x: Float, y: Float, updatedAt: Long)
 
-    @Query("DELETE FROM ideas WHERE id = :id")
-    suspend fun delete(id: Long)
+    @Query("DELETE FROM board_ideas WHERE boardId = :boardId AND id = :id")
+    suspend fun delete(boardId: Long, id: Long)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun connect(link: Link)
+    suspend fun connect(link: SavedLink)
 
-    @Query("DELETE FROM ideas")
-    suspend fun clear()
+    @Query("DELETE FROM board_ideas WHERE boardId = :boardId")
+    suspend fun clear(boardId: Long)
 
     @Delete
-    suspend fun disconnect(link: Link)
+    suspend fun disconnect(link: SavedLink)
 
-    @Upsert
-    suspend fun saveViewport(viewport: Viewport)
+    @Query("UPDATE boards SET x = :x, y = :y, zoom = :zoom WHERE id = :id")
+    suspend fun saveCamera(id: Long, x: Float, y: Float, zoom: Float)
 }
 
-@Database(entities = [Idea::class, Link::class, Viewport::class], version = 2,
+private val multipleBoards = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE boards (
+            id INTEGER NOT NULL PRIMARY KEY, name TEXT NOT NULL, active INTEGER NOT NULL,
+            x REAL NOT NULL, y REAL NOT NULL, zoom REAL NOT NULL)""")
+        db.execSQL("""CREATE TABLE board_ideas (
+            boardId INTEGER NOT NULL, id INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+            color INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, rotation REAL NOT NULL,
+            createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, photo TEXT, voice TEXT, cluster TEXT,
+            PRIMARY KEY(boardId,id), FOREIGN KEY(boardId) REFERENCES boards(id) ON DELETE CASCADE)""")
+        db.execSQL("""CREATE TABLE board_links (
+            boardId INTEGER NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY(boardId,a,b),
+            FOREIGN KEY(boardId,a) REFERENCES board_ideas(boardId,id) ON DELETE CASCADE,
+            FOREIGN KEY(boardId,b) REFERENCES board_ideas(boardId,id) ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX index_board_links_boardId_b ON board_links(boardId,b)")
+        // An empty legacy canvas should still offer the user their first board.
+        db.execSQL("""INSERT INTO boards SELECT 1, 'My board', 1,
+            COALESCE((SELECT x FROM viewport WHERE id = 1),0),
+            COALESCE((SELECT y FROM viewport WHERE id = 1),0),
+            COALESCE((SELECT zoom FROM viewport WHERE id = 1),1) WHERE EXISTS(SELECT 1 FROM ideas)""")
+        db.execSQL("""INSERT INTO board_ideas SELECT 1, id, title, body, color, x, y, rotation,
+            createdAt, updatedAt, photo, voice, cluster FROM ideas""")
+        db.execSQL("INSERT INTO board_links SELECT 1, a, b FROM links")
+        db.execSQL("DROP TABLE links")
+        db.execSQL("DROP TABLE ideas")
+        db.execSQL("DROP TABLE viewport")
+    }
+}
+
+@Database(entities = [SavedBoard::class, SavedIdea::class, SavedLink::class], version = 3,
     autoMigrations = [AutoMigration(from = 1, to = 2)])
 internal abstract class CatalystDatabase : RoomDatabase() {
     abstract fun boardDao(): BoardDao
@@ -125,47 +201,89 @@ internal abstract class CatalystDatabase : RoomDatabase() {
 
 class BoardStore(context: Context, name: String = "catalyst.db") : Closeable {
     private val media = if (name == "catalyst.db") File(context.filesDir, "media") else null
-    private val db = Room.databaseBuilder(context.applicationContext, CatalystDatabase::class.java, name).build()
+    private val db = Room.databaseBuilder(context.applicationContext, CatalystDatabase::class.java, name)
+        .addMigrations(multipleBoards).build()
     private val dao = db.boardDao()
+    // A draining editor can outlive its Activity. Keep its writes pinned to that
+    // workspace even if a new Activity selects a different board in the meantime.
+    private var writeTarget: Long? = null
 
-    suspend fun load(): Board = db.withTransaction {
-        Board(dao.ideas(), dao.links().toSet(), dao.viewport()?.camera ?: Camera())
+    private suspend fun read(row: SavedBoard?): Board = if (row == null) Board() else
+        Board(dao.ideas(row.id), dao.links(row.id).toSet(), row.camera)
+
+    suspend fun load(): Board = db.withTransaction { read(dao.active()) }
+
+    internal suspend fun workspace(id: Long? = null, create: String? = null): WorkspaceData = db.withTransaction {
+        val rows = dao.boards().toMutableList()
+        val selected = when {
+            create != null -> {
+                require(create.isNotBlank() && create.length <= MAX_BOARD_NAME && create == create.trim())
+                require(rows.none { it.name.equals(create, ignoreCase = true) })
+                val row = SavedBoard((rows.lastOrNull()?.id ?: 0) + 1, create)
+                dao.create(row)
+                rows.add(row)
+                row
+            }
+            id != null -> rows.first { it.id == id }
+            else -> rows.firstOrNull { it.active }
+        } ?: return@withTransaction WorkspaceData(1, Board(), emptyList())
+        if (create != null || id != null) dao.select(selected.id)
+        // Never bring inactive note bodies or media into memory for the profile.
+        val ideas = dao.mapIdeas(selected.id).groupBy({ it.boardId }, { it.idea })
+        val links = dao.mapLinks(selected.id).groupBy({ it.boardId }, { it.link })
+        val summaries = rows.map {
+            BoardSummary(it.id, it.name, ideas[it.id].orEmpty(), links[it.id].orEmpty().toSet())
+        }
+        WorkspaceData(selected.id, read(selected), summaries)
+    }.also { writeTarget = if (it.summaries.isEmpty()) null else it.activeId }
+
+    private suspend fun mutate(change: suspend (Long) -> Unit) {
+        writeTarget = db.withTransaction {
+            val id = writeTarget ?: dao.active()?.id ?: 1L.also { dao.create(SavedBoard(it, FIRST_BOARD)) }
+            change(id)
+            id
+        }
     }
 
-    suspend fun save(idea: Idea) {
+    private suspend fun save(boardId: Long, idea: Idea) {
         require(idea.hasContent && idea.color in paperColors.indices)
         require(idea.cluster == null || (idea.cluster.isNotBlank() && idea.cluster.length <= MAX_CLUSTER))
         require(idea.title.length <= MAX_TITLE && idea.body.length <= MAX_BODY)
         require(idea.x.isFinite() && idea.y.isFinite() && idea.rotation.isFinite())
-        dao.save(idea)
+        dao.save(SavedIdea(boardId, idea))
     }
 
-    suspend fun move(id: Long, x: Float, y: Float, updatedAt: Long) {
+    suspend fun save(idea: Idea) = mutate { save(it, idea) }
+
+    suspend fun move(id: Long, x: Float, y: Float, updatedAt: Long) = mutate {
         require(x.isFinite() && y.isFinite())
-        dao.move(id, x, y, updatedAt)
+        dao.move(it, id, x, y, updatedAt)
     }
 
-    suspend fun delete(id: Long) = dao.delete(id)
-    suspend fun connect(link: Link) = dao.connect(link)
-    suspend fun disconnect(link: Link) = dao.disconnect(link)
+    suspend fun delete(id: Long) = mutate { dao.delete(it, id) }
+    suspend fun connect(link: Link) = mutate { dao.connect(SavedLink(it, link)) }
+    suspend fun disconnect(link: Link) = mutate { dao.disconnect(SavedLink(it, link)) }
 
-    suspend fun saveCamera(camera: Camera) {
+    private suspend fun saveCamera(boardId: Long, camera: Camera) {
         require(camera.x.isFinite() && camera.y.isFinite() && camera.zoom.isFinite() && camera.zoom > 0)
-        dao.saveViewport(Viewport(camera))
+        dao.saveCamera(boardId, camera.x, camera.y, camera.zoom)
     }
 
-    suspend fun replace(board: Board) = db.withTransaction {
-        dao.clear()
-        board.ideas.forEach { save(it) }
-        board.links.forEach { connect(it) }
-        saveCamera(board.camera)
+    suspend fun saveCamera(camera: Camera) = mutate { saveCamera(it, camera) }
+
+    suspend fun replace(board: Board) = mutate { id ->
+        dao.clear(id)
+        board.ideas.forEach { save(id, it) }
+        board.links.forEach { dao.connect(SavedLink(id, it)) }
+        saveCamera(id, board.camera)
     }
 
-    // Only sweep after loading committed data. A grace period protects imports in progress.
-    internal suspend fun cleanMedia(board: Board) = withContext(Dispatchers.IO) {
-        val used = board.ideas.flatMap { listOfNotNull(it.photo, it.voice) }.toSet()
+    // Protect media on every board. A grace period protects imports in progress.
+    internal suspend fun cleanMedia(directory: File? = media) = withContext(Dispatchers.IO) {
+        if (directory == null) return@withContext
+        val used = dao.attachments().toSet()
         val cutoff = System.currentTimeMillis() - 86_400_000L
-        media?.listFiles()?.forEach {
+        directory.listFiles()?.forEach {
             if (it.name !in used && it.lastModified() < cutoff && it.isFile) it.delete()
         }
     }

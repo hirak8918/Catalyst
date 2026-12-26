@@ -8,14 +8,14 @@
   <meta name="theme-color" content="#f1f1ef">
   <meta property="og:title" content="Catalyst — An offline idea board for Android">
   <meta property="og:description" content="Save ideas, photos and voice notes on Android. Group them into clusters and connect them on a zoomable board.">
-  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/catalyst-android.jpg?v=4">
-  <meta property="og:image:alt" content="Catalyst for Android with its idea board, note editor and link previews">
+  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/catalyst-android.jpg?v=5">
+  <meta property="og:image:alt" content="Catalyst for Android with its profile map, idea board and link previews">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/ttf" href="assets/doto.ttf" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=3">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script src="site.js?v=3" defer></script>
 </head>
 <body id="top">
@@ -32,7 +32,7 @@
   <header class="wrap">
     <div class="identity">
       <a href="#top" aria-label="Catalyst home"><img src="assets/fold.svg" width="38" height="35" alt=""></a>
-      <a class="version" href="https://github.com/hirak8918/Catalyst/releases/tag/v1.1.1" aria-label="Release notes for version 1.1.1">v1.1.1</a>
+      <a class="version" href="https://github.com/hirak8918/Catalyst/releases/tag/v1.1.2" aria-label="Release notes for version 1.1.2">v1.1.2</a>
     </div>
     <nav aria-label="Main">
       <a href="#tour">Screenshots</a>
@@ -49,7 +49,7 @@
         <a class="download" href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk"><svg aria-hidden="true"><use href="#download"/></svg>Download APK</a>
         <a class="scan" href="assets/install.svg" aria-label="Show download QR code" title="Scan to download"><svg aria-hidden="true"><use href="#qr"/></svg></a>
       </div>
-      <div class="spec">Android 8.0+ <span>·</span> 8.8 MB</div>
+      <div class="spec">Android 8.0+ <span>·</span> 8.9 MB</div>
     </section>
 
     <section id="tour" aria-label="App screenshots" aria-roledescription="carousel">
@@ -59,20 +59,26 @@
           <path class="pins" d="M178 223h0 M1234 180h0"/>
         </svg>
         <div class="stage">
-          <a class="shot" data-slot="0" data-name="Board" href="assets/connected.webp?v=1.1.1">
-            <img src="assets/connected.webp?v=1.1.1" alt="Five connected ideas with a photo and an Identity cluster" width="720" height="1600" fetchpriority="high">
+          <a class="shot" data-slot="0" data-name="Board" href="assets/connected.webp?v=1.1.2">
+            <img src="assets/connected.webp?v=1.1.2" alt="Five connected ideas with a photo and an Identity cluster" width="720" height="1600" fetchpriority="high">
           </a>
-          <a class="shot" data-slot="1" data-name="Link previews" href="assets/link-preview.webp?v=1.1.1">
-            <img src="assets/link-preview.webp?v=1.1.1" alt="A link preview with the site title and description" width="720" height="1600">
+          <a class="shot" data-slot="1" data-name="Link previews" href="assets/link-preview.webp?v=1.1.2">
+            <img src="assets/link-preview.webp?v=1.1.2" alt="A link preview with the site title and description" width="720" height="1600">
           </a>
-          <a class="shot" data-slot="2" data-name="Voice notes" href="assets/recording.webp?v=1.1.1">
-            <img src="assets/recording.webp?v=1.1.1" alt="Recording a voice note in the editor" width="720" height="1600">
+          <a class="shot" data-slot="2" data-name="Voice notes" href="assets/recording.webp?v=1.1.2">
+            <img src="assets/recording.webp?v=1.1.2" alt="Recording a voice note in the editor" width="720" height="1600">
           </a>
-          <a class="shot" data-slot="-2" data-name="Export &amp; backup" href="assets/board-menu.webp?v=1.1.1">
-            <img src="assets/board-menu.webp?v=1.1.1" alt="Board menu with cluster navigation, export and backup options" width="720" height="1600">
+          <a class="shot" data-slot="3" data-name="Editor" href="assets/editor.webp?v=1.1.2">
+            <img src="assets/editor.webp?v=1.1.2" alt="An idea with photo, voice note and cluster controls" width="720" height="1600">
           </a>
-          <a class="shot" data-slot="-1" data-name="Editor" href="assets/editor.webp?v=1.1.1">
-            <img src="assets/editor.webp?v=1.1.1" alt="An idea with photo, voice note and cluster controls" width="720" height="1600">
+          <a class="shot" data-slot="-3" data-name="Boards" href="assets/boards.webp?v=1.1.2">
+            <img src="assets/boards.webp?v=1.1.2" alt="Switching between named boards" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-2" data-name="Export &amp; backup" href="assets/board-menu.webp?v=1.1.2">
+            <img src="assets/board-menu.webp?v=1.1.2" alt="Board menu with cluster navigation, export and backup options" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-1" data-name="Profile" href="assets/profile.webp?v=1.1.2">
+            <img src="assets/profile.webp?v=1.1.2" alt="Profile name, interactive idea map and board totals" width="720" height="1600">
           </a>
         </div>
       </div>
@@ -94,7 +100,7 @@
             </a>
             <div>
               <p>Open <a href="https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk">Catalyst.apk</a> on your phone. If Android asks, allow installs from your browser or file manager. Tap <strong>Install</strong>.</p>
-              <p>Updating? Keep the app installed and tap <strong>Update</strong>.</p>
+              <p>Using v1.1.1 or earlier? Install this APK over your current app. Future updates appear in Catalyst.</p>
             </div>
           </div>
         </section>
@@ -106,15 +112,15 @@
           </details>
           <details>
             <summary>Does it work offline?</summary>
-            <p>Yes. Your board stays on your phone. Tapping <strong>Load preview</strong> contacts the linked website for its title and description.</p>
+            <p>Yes. Boards stay on your phone. The editor contacts supported sites and image hosts for automatic previews. Catalyst checks GitHub for updates once a day when you open it.</p>
           </details>
           <details>
             <summary>How do I back up my board?</summary>
-            <p>Choose <strong>Back up board</strong> from the board menu. Save the unencrypted ZIP somewhere private before uninstalling. <strong>Restore backup</strong> replaces your current board.</p>
+            <p>Choose <strong>Back up board</strong> from the board menu. Save the unencrypted ZIP somewhere private before uninstalling. <strong>Restore backup</strong> replaces only the active board.</p>
           </details>
           <details>
             <summary>Can I share it as an image?</summary>
-            <p>Choose <strong>Export as PNG</strong> in the board menu. The image includes the full board, with previews of long notes and labels for audio.</p>
+            <p>Choose <strong>Export as PNG</strong> in the board menu. For a card with your map, totals and optional profile name, open <strong>Profile</strong> and tap <strong>Share PNG</strong>. Board names and idea titles stay private.</p>
           </details>
         </section>
       </div>

@@ -26,6 +26,14 @@ internal class VoiceSession(
     val playing get() = player != null
     val elapsedSeconds get() = (SystemClock.elapsedRealtime() - started) / 1000
 
+    // Reading the peak resets the measurement window, so sample it only in the meter.
+    fun peakAmplitude(): Int = try {
+        recorder?.maxAmplitude ?: 0
+    } catch (_: RuntimeException) {
+        // A recorder error can precede its asynchronous error callback.
+        0
+    }
+
     @Suppress("DEPRECATION")
     fun record() {
         if (recording || playing) return

@@ -45,6 +45,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal enum class Mark(val commands: String) {
+    Edit("M4 16L17 3L21 7L8 20L3 21Z M14 6L18 10"),
+    Canvas("M3 4H14V15H3Z M18 9H21V20H10V19 M6 8H11 M6 11H9"),
+    Profile("M16 7 A4 4 0 1 1 8 7 A4 4 0 1 1 16 7 M4 21V19Q4 14 12 14Q20 14 20 19V21Z"),
+    Share("M4 14V20H20V14 M12 15V3 M7 8L12 3L17 8"),
+    Update("M3 10 A9 9 0 1 1 5 18 M3 4V10H9"),
     Photo("M3 4H21V20H3Z M3 16L8 11L13 16L16 13L21 18 M17 9A1.5 1.5 0 1 1 14 9A1.5 1.5 0 1 1 17 9"),
     Mic("M9 5A3 3 0 0 1 15 5V11A3 3 0 0 1 9 11Z M5 10V11A7 7 0 0 0 19 11V10 M12 18V22"),
     Play("M6 4L20 12L6 20Z"),
@@ -135,30 +140,24 @@ internal fun LabelButton(
 }
 
 @Composable
-fun BoardHeader(onSearch: () -> Unit, onOverview: () -> Unit, onMenu: () -> Unit) {
+fun BoardHeader(name: String?, onSearch: () -> Unit, onOverview: () -> Unit, onMenu: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(field).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(painterResource(R.drawable.ivory_fold), null, Modifier.size(26.dp), colorFilter = ColorFilter.tint(ink))
         Text(
-            "CATALYST",
+            name ?: "CATALYST",
             modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { heading() },
             color = ink,
             fontWeight = FontWeight.Bold,
-            fontSize = with(LocalDensity.current) { 23.dp.toSp() },
+            fontSize = with(LocalDensity.current) { (if (name == null) 23.dp else 21.dp).toSp() },
+            overflow = TextOverflow.Ellipsis,
             maxLines = 1,
         )
         MarkButton(Mark.Fit, "Board overview", "overview", onOverview, ink)
         MarkButton(Mark.Search, "Search ideas", "search", onSearch, ink)
         MarkButton(Mark.Menu, "Board and files", "menu", onMenu, ink)
-    }
-}
-
-@Composable
-fun AddIdea(onAdd: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        LabelButton("Add idea", "add", onAdd, mark = Mark.Plus, color = ink, foreground = cream, large = true)
     }
 }
 
@@ -194,7 +193,7 @@ fun EmptyBoard(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("01", color = red, fontWeight = FontWeight.Bold, fontSize = 74.sp, lineHeight = 76.sp)
-            Text("Your first idea", color = ink, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, textAlign = TextAlign.Center)
+            Text("Add your first idea", color = ink, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, textAlign = TextAlign.Center)
             Text("Write a thought, pin a photo or\nrecord a voice note.", color = ink.copy(.7f),
                 fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
         }

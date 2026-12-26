@@ -4,32 +4,40 @@ Capture an idea. Connect the dots.
 
 [Visit the Catalyst website](https://hirak8918.github.io/Catalyst/) · [Download the Android APK](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk)
 
-Catalyst is a local-first Android workspace for sudden ideas. Capture text, photos, voice recordings and links on a zoomable board. Group ideas into clusters and draw connections between them. The screenshots below show Catalyst 1.1.1 on an Android emulator.
+Catalyst is a local-first Android workspace for sudden ideas. Collect notes, photos, recordings and links on separate boards. Connect related cards and explore your work on a map. The screenshots below show Catalyst 1.1.2 on an Android emulator.
 
 <p>
   <img src="screenshots/connected.png" width="32%" alt="Five ideas linked on the board with a photo and an Identity cluster">
-  <img src="screenshots/editor.png" width="32%" alt="Editing an idea with photo, voice and cluster controls">
-  <img src="screenshots/link-preview.png" width="32%" alt="A website preview in the editor">
+  <img src="screenshots/boards.png" width="32%" alt="Switching between boards">
+  <img src="screenshots/profile.png" width="32%" alt="Profile name, idea map and totals">
 </p>
 
-[Browse all six screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.1.1/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
+[Browse screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.1.2/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
 
-## Install
+## Install and update
 
 On Android 8.0 or later, [download Catalyst.apk](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk). Open the download, allow installation from that app if Android asks, then tap **Install**. You can turn the installation permission off again afterward.
 
-The debug APK is a separate installation with a separate board. Keep using the release APK for your own notes. To upgrade, install a new release over the existing app. Uninstalling or clearing app data removes the board. There is no account, cloud sync or tracking. Use **Back up board** before uninstalling.
+**Coming from v1.1.1 or earlier?** Install v1.1.2 manually over your existing app. Your ideas move into **My board**. Keep Catalyst installed throughout the update. Uninstalling or clearing app data removes all your boards. The debug APK installs separately.
+
+Starting with v1.1.2, the release app checks GitHub for a new stable version when opened or resumed, at most once every 24 hours. You can also check manually in **Profile**. The check sends no board data. Debug builds check only on request.
+
+Tap **Update now** to download the APK. Catalyst checks the file size, SHA-256 digest, package name, version and signing certificate. If prompted, allow installs from Catalyst in Android settings, then confirm the update in Android.
+
+## Get around
+
+- **Canvas** opens your active board. Tap **+** to add an idea. Text and attachments save automatically. A photo or voice note can stand alone.
+- **Boards** shows a preview and idea count for each board. Tap **Create** to name a new one, or tap a board to switch to it.
+- **Profile** shows your totals and an interactive map. Tap a point to jump to a board or idea. Choose **Add profile name** to put your name or handle on the card. It stays on your device until you share the PNG. Clear the field and save to hide your name. The image includes your totals and graph, with no board names, idea titles, note text or attachments.
 
 ## Use the board
 
-**Add idea** opens a card. Text and attachments save automatically. You can save a photo or voice note without typing.
-
 - **Photo** opens the system picker. Each idea can hold one photo. Catalyst stores a private JPEG copy up to 2048 pixels per side. The input limit is 64 MiB.
-- **Voice note** records up to 30 minutes with microphone permission. Stop and save, or discard. Leaving the app stops and saves an active recording. Tap **Play** to listen.
-- Paste a web address starting with `https://` or `http://` into a title or note. The first supported link displays an offline card. **Load preview** sends the URL to the public HTTPS site for a title and description. Metadata lasts for that editing session. Redirects are skipped. **Open link** launches your browser.
+- **Voice note** shows a recording light, timer and live sound level. Tap **Stop & save** or **Discard**. Leaving the app or reaching 30 minutes stops and saves the recording.
+- **Link previews** load automatically when you paste or open a supported HTTPS link in the editor. This contacts the linked site and may contact redirect destinations and thumbnail hosts. For YouTube videos, Catalyst uses the video ID to request the title and thumbnail. The canvas uses cached previews. Avoid pasting private links you do not want fetched.
 - **Add to cluster** creates a named area or joins an existing one. Use the board menu to zoom to a cluster. Remove a card from its cluster in the editor.
 - **Export as PNG** saves an image of the entire board. Long notes are abbreviated and audio is marked with a label. Image size is limited to 4096 pixels per edge and 6 megapixels.
-- **Back up board** saves an unencrypted ZIP of notes, links, cluster names, board position, photos and recordings. Keep it private. **Restore backup** replaces your board after confirmation. Back up current work first. Limits are 10,000 cards, 100,000 connections, 16 MiB of text, 20 MiB per attachment and 1 GiB total media.
+- **Back up board** saves the active board as an unencrypted ZIP with its notes, links, clusters, position, photos and recordings. Back up each board separately and keep the files private. **Restore backup** replaces only the active board after confirmation. To keep its contents, create a new board before restoring. Limits are 10,000 cards, 100,000 connections, 16 MiB of text, 20 MiB per attachment and 1 GiB total media.
 - Drag the background to pan. Pinch to zoom. Hold a card until it lifts, then move it. Tap the frame icon to see all ideas.
 - Tap a card to edit. Choose **Connect**, tap each target, then **Done**. Each thread saves immediately. In the editor, tap a linked idea to open it or its **×** to remove that thread.
 - Tap the magnifying glass to search any part of a title. Pick a result to center and highlight that card. A blank search lists every idea, including untitled ones.
@@ -45,9 +53,11 @@ android run --apks=app/build/outputs/apk/debug/app-debug.apk --activity=dev.cata
 
 The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. On macOS or Linux use `./gradlew` for Gradle tasks. Use a disposable emulator for `:app:connectedDebugAndroidTest` because Gradle can uninstall the debug app after testing.
 
-The single Kotlin module uses Jetpack Compose, a ViewModel and Room. Board coordinates are independent of screen density. Room stores the camera and papers, and each thread is a unique ordered pair of paper IDs with cascading deletion. The versioned schema lives in [app/schemas](app/schemas).
+The single Kotlin module uses Jetpack Compose, ViewModels and Room. Each board has its own viewport, cards and connections. The versioned schema lives in [app/schemas](app/schemas).
 
 ## Release builds
+
+For in-app discovery, increment both Android version fields, publish a stable GitHub release tagged `vMAJOR.MINOR.PATCH` and mark it latest. Upload `Catalyst.apk` and `Catalyst-debug.apk` with their original signing keys. The updater reads the asset digests from GitHub.
 
 Run `.\gradlew.bat :app:assembleRelease`. On the original Windows signing account, run `.\tools\sign-release.ps1` with Android Build Tools 37.0.0 installed. It signs and verifies `dist/Catalyst.apk`. The private key and Windows-protected password are kept outside this repository under `%USERPROFILE%\.android\catalyst-release`. Preserve the key and a recoverable password backup securely. The encrypted password file depends on the Windows account and machine. Use `-CreateKey` only for a new, independent distribution. A different key cannot update existing installs.
 

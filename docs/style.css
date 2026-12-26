@@ -117,7 +117,7 @@ h1::after {
 .shot[data-slot="0"] { z-index: 2 }
 .shot[data-slot="-1"] { transform: translateX(-112%) scale(.88) }
 .shot[data-slot="1"] { transform: translateX(112%) scale(.88) }
-.shot[data-slot="-2"], .shot[data-slot="2"] { visibility: hidden; opacity: 0; pointer-events: none; transition: none }
+.shot:not([data-slot="-1"], [data-slot="0"], [data-slot="1"]) { visibility: hidden; opacity: 0; pointer-events: none; transition: none }
 .shot[data-slot="-2"] { transform: translateX(-165%) scale(.75) }
 .shot[data-slot="2"] { transform: translateX(165%) scale(.75) }
 .paging { justify-content: center; gap: 24px }

@@ -1,6 +1,7 @@
 package dev.catalyst.board
 
 import java.net.InetAddress
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,6 +10,44 @@ import org.junit.Test
 
 class LinkPreviewTest {
     private val idea = Idea(1, "", "", 0, 0f, 0f, 0f, 1, 1)
+
+    @Test
+    fun identifiesCanonicalAndSharedYouTubeLinks() {
+        val id = "M7lc1UVf-VE"
+        for (url in listOf(
+            "https://www.youtube.com/watch?list=example&v=$id&t=42",
+            "https://youtu.be/$id?si=share",
+            "youtube.com/shorts/$id",
+            "https://m.youtube.com/live/$id",
+            "https://www.youtube-nocookie.com/embed/$id",
+            "https://music.youtube.com/watch?v=$id",
+        )) {
+            val link = requireNotNull(idea.copy(body = "See ($url).").webLink()).toHttpUrl()
+            assertTrue(link.canPreview())
+            assertEquals(id, link.youtubeVideoId())
+        }
+        assertNull("https://youtube.com.example.org/watch?v=$id".toHttpUrl().youtubeVideoId())
+        assertNull("https://youtu.be/not-valid".toHttpUrl().youtubeVideoId())
+        assertNull(idea.copy(title = "ftp://youtu.be/$id").webLink())
+    }
+
+    @Test
+    fun limitsAutomaticPreviewsAndReadsSocialImages() {
+        for (url in listOf("https://example.org:8443", "http://example.org", "https://example.org/?key=private",
+            "https://root@example.org", "https://127.0.0.1", "https://test.local")) {
+            assertFalse(url, url.toHttpUrl().canPreview())
+        }
+        val html = """<title>Sketch</title><meta content="/preview?a=1&amp;b=2" property="og:image">"""
+        assertEquals(LinkMetadata("Sketch", "", "/preview?a=1&b=2"), readMetadata(html))
+    }
+
+    @Test
+    fun microphoneMeterClampsPeaksAndPreservesSilence() {
+        assertEquals(0f, microphoneLevel(0), 0f)
+        assertTrue(microphoneLevel(250) in 0.01f..0.5f)
+        assertTrue(microphoneLevel(2400) > microphoneLevel(250))
+        assertEquals(1f, microphoneLevel(32768), 0f)
+    }
 
     @Test
     fun selectsFirstWebUrlFromTitleThenBodyWithoutSurroundingProse() {

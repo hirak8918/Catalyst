@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import kotlin.system.measureNanoTime
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -16,6 +17,110 @@ class BoardStoreTest {
     private val database = "store-test-${System.nanoTime()}.db"
 
     private fun open() = BoardStore(context, database)
+
+    private fun legacyBoard(populated: Boolean) {
+        context.openOrCreateDatabase(database, Context.MODE_PRIVATE, null).use { sql ->
+            sql.execSQL("""CREATE TABLE ideas(id INTEGER PRIMARY KEY NOT NULL, title TEXT NOT NULL,
+                body TEXT NOT NULL, color INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL,
+                rotation REAL NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
+                photo TEXT, voice TEXT, cluster TEXT)""")
+            sql.execSQL("""CREATE TABLE links(a INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+                b INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE, PRIMARY KEY(a,b))""")
+            sql.execSQL("CREATE INDEX index_links_b ON links(b)")
+            sql.execSQL("CREATE TABLE viewport(id INTEGER PRIMARY KEY NOT NULL, x REAL NOT NULL, y REAL NOT NULL, zoom REAL NOT NULL)")
+            sql.execSQL("INSERT INTO viewport VALUES (1,12,44,0.75)")
+            if (populated) {
+                sql.execSQL("""INSERT INTO ideas VALUES
+                    (1,'Photo','',1,0,1,2,1,1,'image.jpg',NULL,'Field'),
+                    (2,'Audio','',0,100,200,-2,2,2,NULL,'audio.m4a','Field')""")
+                sql.execSQL("INSERT INTO links VALUES (1,2)")
+            }
+            sql.version = 2
+        }
+    }
+
+    @Test
+    fun emptyLegacyCanvasDoesNotCountAsABoardAndExplicitEmptyBoardPersists() = runBlocking<Unit> {
+        legacyBoard(populated = false)
+        open().use { store ->
+            assertTrue(store.workspace().summaries.isEmpty())
+            assertEquals(Board(), store.load())
+            store.workspace(create = "Sketches")
+            for (bad in listOf("sketches", "  ", "x".repeat(MAX_BOARD_NAME + 1))) {
+                assertTrue(runCatching { store.workspace(create = bad) }.isFailure)
+            }
+        }
+        open().use { store ->
+            assertEquals("Sketches", store.workspace().summaries.single().name)
+            assertEquals(Board(), store.load())
+        }
+    }
+
+    @Test
+    fun lateAutosaveFromPreviousActivityStaysOnItsOwnBoard() = runBlocking<Unit> {
+        open().use { first ->
+            first.workspace(create = "First")
+            first.save(idea(1))
+            open().use { second ->
+                second.workspace(create = "Second")
+                second.save(idea(1).copy(title = "Other"))
+                first.save(idea(1).copy(title = "Late edit"))
+                assertEquals("Other", second.load().ideas.single().title)
+                assertEquals("Late edit", second.workspace(id = 1).board.ideas.single().title)
+            }
+        }
+    }
+
+    @Test
+    fun boardSwitchAndRestoreIsolateLinksCameraAndMediaAcrossUpgrade() = runBlocking<Unit> {
+        legacyBoard(populated = true)
+        val old = Board(
+            listOf(
+                Idea(1, "Photo", "", 1, 0f, 1f, 2f, 1, 1, photo = "image.jpg", cluster = "Field"),
+                Idea(2, "Audio", "", 0, 100f, 200f, -2f, 2, 2, voice = "audio.m4a", cluster = "Field"),
+            ),
+            setOf(Link(1, 2)), Camera(12f, 44f, .75f),
+        )
+        val next = Board(listOf(idea(1), idea(2)), setOf(Link(1, 2)), Camera(4f, 5f, 2f))
+        open().use { store ->
+            assertEquals(old, store.load())
+            val second = store.workspace(create = "Sketches")
+            assertEquals(2L, second.activeId)
+            assertEquals(Board(), second.board)
+            val prior = second.summaries.first()
+            assertEquals("My board", prior.name)
+            assertEquals(listOf("Photo", "Audio"), prior.ideas.map { it.title })
+            assertEquals(old.links, prior.links)
+            store.save(idea(1))
+            // The other board's idea #2 cannot satisfy the same foreign key on this one.
+            assertTrue(runCatching { store.connect(Link(1, 2)) }.isFailure)
+            store.replace(next)
+            assertTrue(runCatching { store.replace(next.copy(ideas = listOf(idea(1)))) }.isFailure)
+            assertEquals(next, store.load())
+
+            val media = File(context.cacheDir, database + "-media")
+            check(media.mkdir())
+            try {
+                val files = listOf("image.jpg", "audio.m4a", "old.jpg").map { File(media, it) }
+                files.forEach { check(it.createNewFile() && it.setLastModified(1L)) }
+                store.cleanMedia(media)
+                assertEquals(listOf(true, true, false), files.map { it.exists() })
+            } finally {
+                media.deleteRecursively()
+            }
+        }
+        open().use { store ->
+            assertEquals(2L, store.workspace().activeId)
+            assertEquals(next, store.load())
+            store.delete(1)
+            assertTrue(store.load().links.isEmpty())
+            assertEquals(old, store.workspace(id = 1).board)
+        }
+        open().use { store ->
+            assertEquals(old, store.load())
+            assertEquals(listOf(idea(2)), store.workspace(id = 2).board.ideas)
+        }
+    }
 
     @Test
     fun upgradeKeepsNotesLinksAndCameraAndFailedRestoreRollsBack() = runBlocking<Unit> {

@@ -1,5 +1,14 @@
 # Catalyst testing
 
+## Version 1.1.2
+
+- **Automation** — 18 local tests and 32 Android tests passed. Debug and release builds succeeded. Lint reported 0 errors and 8 warnings. Device tests used a Pixel 7 Android 17 emulator with host audio disabled.
+- **Upgrade** — Installed signed 1.1.2 over 1.1.1. The sample board retained its five notes, photo, cluster and five links. Both release APKs had the same signing certificate. Selecting a point in Profile jumped to the corresponding note in Canvas.
+- **Boards** — Tested migration from both earlier database schemas. Checked first-idea creation, switching immediately after saving, independent camera positions, duplicate idea IDs on separate boards, attachment retention and isolated restore.
+- **Profile** — Checked name editing and persistence across tabs. Verified a 1080 × 1260 PNG changes when the display name changes and remains byte-identical when private titles and board names change. The Android share sheet opened with an image.
+- **Media** — A public YouTube short URL loaded a title and thumbnail in the editor without a separate button. The preview also appeared on the canvas. Checked the recording timer, indicator and silent baseline. Actual microphone response still needs a physical phone.
+- **Updates** — A simulated newer stable release displayed the update prompt. Tests covered download integrity, rejection of mismatched signatures and versions, and ignoring draft and prerelease builds. The published v1.1.1 client predates the updater.
+
 ## Version 1.1.1
 
 - **Upgrade** — On a Pixel 7 Android 17 emulator, restored a sample board in 1.1.0 and installed the signed 1.1.1 APK over it. Five notes, five links, the photo and the Identity cluster remained. Both releases have the same signing certificate.

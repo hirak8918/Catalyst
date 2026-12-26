@@ -100,7 +100,7 @@ internal fun Modifier.paper(color: Color, highlighted: Boolean = false): Modifie
 
 @Composable
 fun StickyPaper(idea: Idea, highlighted: Boolean, lifted: Boolean, modifier: Modifier = Modifier) {
-    val host = remember(idea.title, idea.body) { idea.webLink()?.substringAfter("://")?.substringBefore('/') }
+    val url = remember(idea.title, idea.body) { idea.webLink() }
     val caption = idea.title.ifBlank { idea.body.take(120) }
     Column(
         modifier.paper(paperColors[idea.color], highlighted || lifted).padding(10.dp),
@@ -110,10 +110,11 @@ fun StickyPaper(idea: Idea, highlighted: Boolean, lifted: Boolean, modifier: Mod
             PinPhoto(idea.photo, Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(8.dp)))
             if (caption.isNotBlank()) Text(caption, color = ink, fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else if (url != null) {
+            LinkCard(url, idea.title, Modifier.fillMaxWidth().weight(1f))
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (host != null) Symbol(Mark.Connect, red, 14.dp)
-                Text(host ?: "N° " + idea.id.toString().padStart(2, '0'), color = ink.copy(.7f),
+                Text("N° " + idea.id.toString().padStart(2, '0'), color = ink.copy(.7f),
                     fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

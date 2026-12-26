@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -59,8 +60,12 @@ fun CatalystApp(model: BoardViewModel) {
     CatalystTheme {
         Box(Modifier.fillMaxSize()) {
             BoardSurface()
+            val updater: UpdateViewModel = viewModel()
             val board = model.board
-            if (board != null) Workspace(model, board)
+            if (board != null) {
+                Workspace(model, board, updater::check)
+                if (model.draft == null && !model.busy && model.error == null) UpdateDialogs(updater)
+            }
             model.error?.let { message ->
                 AlertDialog(
                     onDismissRequest = {},
@@ -74,7 +79,8 @@ fun CatalystApp(model: BoardViewModel) {
 }
 
 @Composable
-private fun Workspace(model: BoardViewModel, board: Board) {
+private fun Workspace(model: BoardViewModel, board: Board, checkUpdates: () -> Unit) {
+    var page by rememberSaveable { mutableStateOf(Page.Canvas) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     val source = model.source?.let { id -> board.ideas.find { it.id == id } }
@@ -91,6 +97,7 @@ private fun Workspace(model: BoardViewModel, board: Board) {
     val density = LocalDensity.current.density
     val haptics = LocalHapticFeedback.current
 
+    BackHandler(enabled = page != Page.Canvas) { page = Page.Canvas }
     BackHandler(enabled = source != null && !covered) { model.finishConnecting() }
     Column(
         Modifier.fillMaxSize()
@@ -98,31 +105,47 @@ private fun Workspace(model: BoardViewModel, board: Board) {
             .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BoardHeader(onSearch = { searching = true }, onOverview = model::overview,
-            onMenu = { model.finishConnecting(); menu = true })
-        Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged {
-            model.viewport(it.width / density, it.height / density)
-        }) {
-            if (board.ideas.isEmpty()) {
-                EmptyBoard()
-            } else key(model.generation) {
-                InvestigationBoard(
-                    board, source?.id, model.action, model::camera, model::move,
-                    onTap = { id ->
-                        val before = model.board?.links
-                        model.tap(id)
-                        if (before !== model.board?.links) {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                    onHandled = model::handled,
-                )
+        if (model.switching) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else when (page) {
+            Page.Boards -> BoardsPage(model.boards, model.activeBoardId, Modifier.weight(1f),
+                create = { model.createBoard(it); page = Page.Canvas },
+                open = { model.openBoard(it); page = Page.Canvas })
+            Page.Profile -> ProfilePage(model.boards, checkUpdates, Modifier.weight(1f)) { id, idea ->
+                model.openBoard(id, idea)
+                page = Page.Canvas
+            }
+            Page.Canvas -> {
+                BoardHeader(model.activeBoardName,
+                    onSearch = { searching = true }, onOverview = model::overview,
+                    onMenu = { model.finishConnecting(); menu = true })
+                Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged {
+                    model.viewport(it.width / density, it.height / density)
+                }) {
+                    if (board.ideas.isEmpty()) {
+                        EmptyBoard()
+                    } else key(model.generation) {
+                        InvestigationBoard(
+                            board, source?.id, model.action, model::camera, model::move,
+                            onTap = { id ->
+                                val before = model.board?.links
+                                model.tap(id)
+                                if (before !== model.board?.links) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            onHandled = model::handled,
+                        )
+                    }
+                }
             }
         }
-        val bottom = Modifier.padding(top = 8.dp, bottom = 16.dp)
-        if (source == null) AddIdea(model::add, bottom)
-        else ConnectBar(source, model::finishConnecting, bottom)
+        if (source != null) {
+            ConnectBar(source, model::finishConnecting, Modifier.padding(top = 8.dp, bottom = 16.dp))
+        } else {
+            NavigationPill(page, !model.switching && !model.busy, model::add) { page = it }
+        }
     }
 
     BoardMenu(model, board, menu) { menu = false }
@@ -136,7 +159,7 @@ private fun Workspace(model: BoardViewModel, board: Board) {
             linked = linked,
             clusters = remember(board.ideas) { board.ideas.mapNotNull { it.cluster }.distinct().sorted() },
             onChange = model::change,
-            onClose = model::closeEditor,
+            onClose = closeWithPreview(draft, model::closeEditor),
             onDelete = model::delete,
             onConnect = model::startConnecting,
             onRemove = model::removeLink,
