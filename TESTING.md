@@ -1,5 +1,12 @@
 # Catalyst testing
 
+## Version 1.1.4
+
+- All 18 local and 36 Android tests passed. Both APKs built successfully. Lint reported 0 errors and 5 warnings.
+- Installed signed v1.1.4 over v1.1.3 on a Pixel 7 Android 17 emulator. The signing certificates matched. The profile name, five ideas, five links, cluster and photo remained.
+- The [GitHub invitation](screenshots/star-prompt.png) appeared on launch. After selecting **No thanks** and forcing a cold restart, the board opened without the invitation. The Profile link handed Android the exact repository URL. Chrome opened its first-run screen.
+- Automated tests checked that the invitation waits for saved ideas, yields to blocking dialogs and opens GitHub only on an explicit tap. Opening the Profile link first also suppresses the invitation.
+
 ## Version 1.1.3
 
 - **Automation** — 18 local and 33 Android tests passed. Both builds succeeded. Lint reported 0 errors and 8 warnings.

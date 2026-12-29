@@ -17,6 +17,7 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 private const val repository = "hirak8918/Catalyst"
+internal const val repositoryUrl = "https://github.com/$repository"
 private const val latestUrl = "https://api.github.com/repos/$repository/releases/latest"
 private const val maxMetadata = 256 * 1024L
 private const val maxApk = 100 * 1024 * 1024L
@@ -56,7 +57,7 @@ internal fun parseRelease(json: JSONObject, installed: String, debug: Boolean): 
     val digest = apk.getString("digest")
     require(bytes in 1L..maxApk && digest.matches(Regex("sha256:[0-9a-f]{64}")))
     // Build the fixed project URL locally. Release notes never supply executable links.
-    val url = "https://github.com/$repository/releases/download/$tag/$name"
+    val url = "$repositoryUrl/releases/download/$tag/$name"
     require(apk.getString("browser_download_url") == url)
     val notes = json.optString("body").take(2048).substringBefore("## Install")
         .replace(Regex("""\[(.*?)\]\([^)]+\)"""), "$1")

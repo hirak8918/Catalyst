@@ -1,6 +1,11 @@
 package dev.catalyst.board
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.core.content.edit
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsFocused
@@ -33,10 +38,21 @@ class IdeaJourneyTest {
     private val name = "journey-${System.nanoTime()}.db"
     private val compose = createComposeRule()
     private val reader = BoardStore(context, name)
+    private val preferences = context.getSharedPreferences("profile", Context.MODE_PRIVATE)
+    private val seenBefore = preferences.getBoolean("starPromptSeen", false)
+    private val opened = mutableListOf<String>()
+    private val browser = object : UriHandler {
+        override fun openUri(uri: String) { opened.add(uri) }
+    }
 
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
+        override fun before() {
+            preferences.edit { putBoolean("starPromptSeen", true) }
+        }
+
         override fun after() {
+            preferences.edit { putBoolean("starPromptSeen", seenBefore) }
             reader.close()
             context.deleteDatabase(name)
         }
@@ -45,13 +61,60 @@ class IdeaJourneyTest {
     private fun start() {
         compose.setContent {
             val model = viewModel<BoardViewModel> { BoardViewModel(BoardStore(context, name), createSavedStateHandle()) }
-            CatalystApp(model)
+            CompositionLocalProvider(LocalUriHandler provides browser) { CatalystApp(model) }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("add").fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun node(tag: String) = compose.onNodeWithTag(tag)
     private fun click(tag: String) = node(tag).performClick()
+
+    @Test
+    fun starInviteOpensOnlyTheProjectOnExplicitTap() {
+        preferences.edit { remove("starPromptSeen") }
+        runBlocking { reader.save(Idea(1, "Scene", "", 0, 0f, 0f, 0f, 1, 1)) }
+        start()
+        compose.onNodeWithText("Enjoying Catalyst?").assertIsDisplayed()
+        assertTrue(opened.isEmpty())
+        compose.onNodeWithText("Open GitHub").performClick()
+        compose.onNodeWithText("Enjoying Catalyst?").assertDoesNotExist()
+        assertEquals(listOf("https://github.com/hirak8918/Catalyst"), opened)
+        assertTrue(preferences.getBoolean("starPromptSeen", false))
+    }
+
+    @Test
+    fun noInviteOnEmptyCanvasAndProfileLinkStillWorks() {
+        preferences.edit { remove("starPromptSeen") }
+        start()
+        compose.onNodeWithText("Enjoying Catalyst?").assertDoesNotExist()
+        assertTrue(!preferences.getBoolean("starPromptSeen", false))
+        click("tabProfile")
+        node("github").performScrollTo().performClick()
+        assertEquals(listOf("https://github.com/hirak8918/Catalyst"), opened)
+        assertTrue(preferences.getBoolean("starPromptSeen", false))
+    }
+
+    @Test
+    fun blockingDialogDefersInviteAndDecliningPersists() {
+        preferences.edit { remove("starPromptSeen") }
+        val session = mutableStateOf(0)
+        val blocked = mutableStateOf(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) {
+                androidx.compose.runtime.key(session.value) { StarPrompt(blocked.value) }
+            }
+        }
+        val invite = compose.onNodeWithText("No thanks")
+        invite.assertDoesNotExist()
+        compose.runOnIdle { blocked.value = false }
+        invite.assertDoesNotExist()
+        compose.runOnIdle { session.value++ }
+        invite.performClick()
+        invite.assertDoesNotExist()
+        compose.runOnIdle { session.value++ }
+        invite.assertDoesNotExist()
+        assertTrue(opened.isEmpty())
+    }
 
     // Read through a second connection to distinguish autosave from local editor state.
     private fun persisted(check: (Board) -> Boolean): Board {

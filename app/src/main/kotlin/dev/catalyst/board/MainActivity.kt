@@ -65,7 +65,7 @@ fun CatalystApp(model: BoardViewModel) {
             val updater: UpdateViewModel = viewModel()
             val board = model.board
             if (board != null) {
-                Workspace(model, board, updater::check)
+                Workspace(model, board, updater)
                 if (model.draft == null && !model.busy && model.error == null) UpdateDialogs(updater)
             }
             model.error?.let { message ->
@@ -81,13 +81,21 @@ fun CatalystApp(model: BoardViewModel) {
 }
 
 @Composable
-private fun Workspace(model: BoardViewModel, board: Board, checkUpdates: () -> Unit) {
+private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewModel) {
     var page by rememberSaveable { mutableStateOf(Page.Canvas) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     val source = model.source?.let { id -> board.ideas.find { it.id == id } }
     val draft = model.draft
     val covered = draft != null || searching
+    // Decide once at launch so saving a note never interrupts the editing session.
+    val offerStar = rememberSaveable {
+        page == Page.Canvas && !covered && !menu && source == null &&
+            model.boards.any { it.ideas.isNotEmpty() }
+    }
+    if (offerStar) {
+        StarPrompt(blocked = updater.status != null || model.error != null || model.busy)
+    }
     val activity = LocalActivity.current
     LaunchedEffect(activity, covered) {
         activity?.window?.let {
@@ -115,7 +123,7 @@ private fun Workspace(model: BoardViewModel, board: Board, checkUpdates: () -> U
             Page.Boards -> BoardsPage(model.boards, model.activeBoardId, Modifier.weight(1f), boardScroll,
                 create = { model.createBoard(it); page = Page.Canvas },
                 open = { model.openBoard(it); page = Page.Canvas })
-            Page.Profile -> ProfilePage(model.boards, checkUpdates, Modifier.weight(1f), profileScroll) { id, idea ->
+            Page.Profile -> ProfilePage(model.boards, updater::check, Modifier.weight(1f), profileScroll) { id, idea ->
                 model.openBoard(id, idea)
                 page = Page.Canvas
             }

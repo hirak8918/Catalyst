@@ -128,6 +128,15 @@ internal fun ProfilePage(boards: List<BoardSummary>, checkUpdates: () -> Unit, m
                 Text("v$version", color = ink.copy(.7f), fontSize = 14.sp)
             }
         }
+        item {
+            val openRepository = rememberOpenRepository()
+            Row(Modifier.fillMaxWidth().paper(cream).testTag("github").action(openRepository).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Symbol(Mark.Star, red, 20.dp)
+                Text("Star Catalyst on GitHub", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Symbol(Mark.Next, ink, 18.dp)
+            }
+        }
         if (boards.isNotEmpty()) {
             item { Text("Jump to a board", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ink) }
             items(boards, key = { it.id }) { board ->
