@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -142,61 +143,94 @@ internal fun LabelButton(
 
 @Composable
 fun BoardHeader(name: String?, onSearch: () -> Unit, onOverview: () -> Unit, onMenu: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().background(field).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().background(colors.background).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(R.drawable.ivory_fold), null, Modifier.size(26.dp), colorFilter = ColorFilter.tint(ink))
+        Image(painterResource(R.drawable.ivory_fold), null, Modifier.size(26.dp), colorFilter = ColorFilter.tint(colors.onBackground))
         Text(
             name ?: "CATALYST",
             modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { heading() },
-            color = ink,
+            color = colors.onBackground,
             fontWeight = FontWeight.Bold,
-            fontSize = with(LocalDensity.current) { (if (name == null) 23.dp else 21.dp).toSp() },
+            fontSize = if (name == null) 23.sp else 21.sp,
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,
         )
-        MarkButton(Mark.Fit, "Board overview", "overview", onOverview, ink)
-        MarkButton(Mark.Search, "Search ideas", "search", onSearch, ink)
-        MarkButton(Mark.Menu, "Board and files", "menu", onMenu, ink)
+        MarkButton(Mark.Fit, "Board overview", "overview", onOverview, colors.onBackground)
+        MarkButton(Mark.Search, "Search ideas", "search", onSearch, colors.onBackground)
+        MarkButton(Mark.Menu, "Board and files", "menu", onMenu, colors.onBackground)
     }
 }
 
 @Composable
 fun ConnectBar(source: Idea, onFinish: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier.padding(horizontal = 12.dp).widthIn(max = 520.dp).fillMaxWidth()
-            .paper(cream).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            .paper(colors.surface).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 source.displayName.take(80),
-                color = ink,
+                color = colors.onSurface,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 17.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text("Tap ideas to connect", color = ink, fontSize = 14.sp, lineHeight = 17.sp)
+            Text("Tap ideas to connect", color = colors.onSurface, fontSize = 14.sp, lineHeight = 17.sp)
         }
         LabelButton("Done", "finish", onFinish, color = red, foreground = Color.White)
     }
 }
 
 @Composable
-fun EmptyBoard(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+fun EmptyBoard(onAdd: (Capture) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Box(modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).background(field, RoundedCornerShape(24.dp)).padding(24.dp),
+            Modifier.widthIn(max = 370.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                .background(colors.surface, RoundedCornerShape(24.dp))
+                .border(1.dp, colors.onSurface.copy(.12f), RoundedCornerShape(24.dp)).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("01", color = red, fontWeight = FontWeight.Bold, fontSize = 74.sp, lineHeight = 76.sp)
-            Text("Add your first idea", color = ink, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, textAlign = TextAlign.Center)
-            Text("Write a thought, pin a photo or\nrecord a voice note.", color = ink.copy(.7f),
-                fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+            Text("Add your first idea", Modifier.semantics { heading() }, color = colors.onSurface,
+                fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 31.sp, textAlign = TextAlign.Center)
+            CaptureButton(Modifier.fillMaxWidth(), Capture.Text, Mark.Edit, "Write an idea", onAdd)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (maxWidth < 224.dp * LocalDensity.current.fontScale) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CaptureButton(Modifier.fillMaxWidth(), Capture.Photo, Mark.Photo, "Photo", onAdd)
+                        CaptureButton(Modifier.fillMaxWidth(), Capture.Voice, Mark.Mic, "Voice", onAdd)
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CaptureButton(Modifier.weight(1f), Capture.Photo, Mark.Photo, "Photo", onAdd)
+                        CaptureButton(Modifier.weight(1f), Capture.Voice, Mark.Mic, "Voice", onAdd)
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun CaptureButton(modifier: Modifier, mode: Capture, mark: Mark, label: String, onAdd: (Capture) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val primary = mode == Capture.Text
+    val foreground = if (primary) colors.onPrimary else colors.onSurface
+    Row(modifier.heightIn(min = 52.dp).testTag(if (primary) "emptyWrite" else "empty$mode")
+        .action({ onAdd(mode) })
+        .background(if (primary) colors.primary else foreground.copy(.07f), RoundedCornerShape(26.dp))
+        .padding(vertical = 10.dp, horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) {
+        Symbol(mark, foreground, 20.dp)
+        Text(label, color = foreground, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
     }
 }

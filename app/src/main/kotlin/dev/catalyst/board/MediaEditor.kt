@@ -44,7 +44,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun MediaEditor(idea: Idea, onChange: (Idea) -> Unit) = key(idea.id) {
+internal fun MediaEditor(
+    idea: Idea,
+    capture: Capture = Capture.Text,
+    onCaptureHandled: () -> Unit = {},
+    onChange: (Idea) -> Unit,
+) = key(idea.id) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val current by rememberUpdatedState(idea)
@@ -87,6 +92,18 @@ internal fun MediaEditor(idea: Idea, onChange: (Idea) -> Unit) = key(idea.id) {
             picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
         } catch (_: ActivityNotFoundException) {
             message("No photo picker available on this device.")
+        }
+    }
+
+    // Consume the launch request before leaving for the system picker or permission screen.
+    LaunchedEffect(capture) {
+        if (capture != Capture.Text) {
+            onCaptureHandled()
+            when (capture) {
+                Capture.Photo -> pick()
+                Capture.Voice -> microphone.launch(Manifest.permission.RECORD_AUDIO)
+                Capture.Text -> Unit
+            }
         }
     }
 

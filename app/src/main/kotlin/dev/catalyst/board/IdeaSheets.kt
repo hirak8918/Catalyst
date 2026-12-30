@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -44,7 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 
 @Composable
-private fun Sheet(label: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun Sheet(label: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(190, easing = snap)) }
@@ -91,6 +90,10 @@ fun IdeaEditor(
     onConnect: () -> Unit,
     onRemove: (Long) -> Unit,
     onOpen: (Long) -> Unit,
+    onRelated: () -> Unit,
+    canConnect: Boolean,
+    capture: Capture,
+    onCaptureHandled: () -> Unit,
 ) = key(idea.id) {
     val canSave = idea.hasContent
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -119,9 +122,18 @@ fun IdeaEditor(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item {
-                    EditorPaper(idea, isNew, compact, onChange)
-                    Spacer(Modifier.height(12.dp))
-                    MediaEditor(idea, onChange)
+                    EditorPaper(idea, isNew && capture == Capture.Text, compact, onChange)
+                    if (canSave) {
+                        FlowRow(
+                            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            LabelButton("Add related", "related", onRelated, Mark.Plus, color = red, foreground = Color.White)
+                            if (canConnect) LabelButton("Connect", "connect", onConnect, Mark.Connect)
+                        }
+                    }
+                    MediaEditor(idea, capture, onCaptureHandled, onChange)
                     remember(idea.title, idea.body) { idea.webLink() }?.let { LinkPreview(it) }
                     ClusterPicker(idea.cluster, clusters) { onChange(idea.copy(cluster = it)) }
                     if (!canSave && !isNew) {
@@ -132,26 +144,12 @@ fun IdeaEditor(
                         )
                     }
                 }
-                item {
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = if (compact) 12.dp else 24.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "LINKS",
-                            Modifier.weight(1f).padding(end = 8.dp).semantics { heading() },
-                            style = headingStyle.copy(fontSize = 20.sp, lineHeight = 25.sp),
-                        )
-                        LabelButton("Connect", "connect", onConnect, Mark.Connect, canSave, red, Color.White)
-                    }
-                }
-                if (linked.isEmpty() && !compact) {
+                if (linked.isNotEmpty()) {
                     item {
                         Text(
-                            "Connect this idea to others on your board.",
-                            Modifier.padding(vertical = 6.dp),
-                            color = cream.copy(.8f),
-                            fontSize = 15.sp,
+                            "CONNECTED IDEAS",
+                            Modifier.padding(top = if (compact) 12.dp else 24.dp, bottom = 8.dp).semantics { heading() },
+                            style = headingStyle.copy(fontSize = 18.sp, lineHeight = 23.sp),
                         )
                     }
                 }
@@ -173,15 +171,15 @@ fun IdeaEditor(
 }
 
 @Composable
-private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: (Idea) -> Unit) {
-    val title = remember { FocusRequester() }
+private fun EditorPaper(idea: Idea, focusBody: Boolean, compact: Boolean, onChange: (Idea) -> Unit) {
+    val body = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var warning by remember { mutableStateOf<String?>(null) }
-    var focusNew by rememberSaveable { mutableStateOf(isNew) }
+    var focusNew by rememberSaveable { mutableStateOf(focusBody) }
     LaunchedEffect(Unit) {
         if (focusNew) {
             focusNew = false
-            title.requestFocus()
+            body.requestFocus()
             keyboard?.show()
         }
     }
@@ -201,7 +199,7 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
                 }
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .testTag("title").semantics { contentDescription = "Title" }.focusRequester(title),
+                .testTag("title").semantics { contentDescription = "Title" },
             textStyle = titleStyle,
             maxLines = 3,
             keyboardOptions = KeyboardOptions(
@@ -211,7 +209,7 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
             cursorBrush = SolidColor(red),
             decorationBox = { field ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (idea.title.isEmpty()) Text("Title", style = titleStyle, color = ink.copy(.62f))
+                    if (idea.title.isEmpty()) Text("Title (optional)", style = titleStyle.copy(fontSize = 18.sp), color = ink.copy(.62f))
                     field()
                 }
             },
@@ -229,7 +227,7 @@ private fun EditorPaper(idea: Idea, isNew: Boolean, compact: Boolean, onChange: 
                 }
             },
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
-                .testTag("body").semantics { contentDescription = "Idea details" },
+                .testTag("body").semantics { contentDescription = "Idea details" }.focusRequester(body),
             textStyle = bodyStyle,
             minLines = if (compact) 2 else 4,
             maxLines = if (compact) 5 else 10,
@@ -304,74 +302,6 @@ private fun DeleteConfirmation(onCancel: () -> Unit, onDelete: () -> Unit) {
             ) {
                 LabelButton("Cancel", "cancelDelete", onCancel, color = cream)
                 LabelButton("Delete", "confirmDelete", onDelete, color = red, foreground = Color.White)
-            }
-        }
-    }
-}
-
-@Composable
-fun IdeaSearch(ideas: List<Idea>, onClose: () -> Unit, onPick: (Long) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(ideas, query) { searchIdeas(ideas, query) }
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        focus.requestFocus()
-        keyboard?.show()
-    }
-    Sheet("Search ideas", onClose) {
-        Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MarkButton(Mark.Back, "Back to board", "closeSearch", onClose)
-            Text("SEARCH IDEAS", Modifier.semantics { heading() }, style = headingStyle)
-        }
-        Row(
-            Modifier.fillMaxWidth().paper(cream).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Symbol(Mark.Search, ink)
-            val style = TextStyle(color = ink, fontFamily = catalystFont, fontSize = 18.sp)
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it.take(MAX_TITLE) },
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
-                    .testTag("query").semantics { contentDescription = "Search by title" }.focusRequester(focus),
-                singleLine = true,
-                textStyle = style,
-                cursorBrush = SolidColor(red),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                decorationBox = { field ->
-                    Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) Text("Search by title", style = style, color = ink.copy(.65f))
-                        field()
-                    }
-                },
-            )
-            if (query.isNotEmpty()) {
-                MarkButton(Mark.Close, "Clear search", "clearSearch", { query = "" }, ink)
-            }
-        }
-        LazyColumn(
-            Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(vertical = 16.dp, horizontal = 4.dp),
-        ) {
-            if (results.isEmpty()) {
-                item {
-                    Text(
-                        if (ideas.isEmpty()) "No ideas yet." else "No matching titles.",
-                        Modifier.testTag("noResults").padding(top = 12.dp)
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                        color = cream,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 19.sp,
-                    )
-                    if (ideas.isNotEmpty()) {
-                        Text("Try part of another title.", Modifier.padding(top = 8.dp), color = cream.copy(.8f))
-                    }
-                }
-            }
-            items(results, key = { it.id }) { idea ->
-                IdeaRow(idea, onClick = { onPick(idea.id) }, term = query.trim())
             }
         }
     }

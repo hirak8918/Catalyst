@@ -1,10 +1,20 @@
 # Catalyst testing
 
+## Version 1.2.0
+
+- All 20 local tests and 38 Android tests passed. Debug and release APKs built successfully. Lint reported 0 errors and 5 warnings covering EXIF, backup configuration, resource qualifiers and a Canvas extension.
+- Installed the signed update over v1.1.4 on a disposable Pixel 7 emulator running Android 17. The signing certificates matched. The display name, photo, cluster, five cards and five threads remained. Exported the board as a PNG.
+- Started a second board with [quick capture](screenshots/quick.png) and added a [related idea](screenshots/related.png). Verified that Undo keeps both ideas, cancellation leaves no blank card and rapid navigation keeps the dock stable.
+- [Search](screenshots/search.png) returned matches from both boards. Tapping a match opened the right board and centered the card. A regression test covers short excerpts and the Android suite covers cross-board navigation.
+- Confirmed [dark mode](screenshots/dark.png) after a cold restart, checked the [inline GitHub invitation](screenshots/star-prompt.png) and compared the labeled profile with the [share preview](screenshots/share-preview.png). Board names and card titles were absent from the preview.
+- Checked the live website link preview, opened the microphone prompt, watched the recording timer and discarded the recording. The emulator used software graphics and no audio input. Physical microphone quality, haptic feedback and TalkBack were outside this run.
+- Tested the local website at 11 viewport sizes from 320 to 1920 pixels wide, including dark mode. Verified all 13 screenshots loaded, touch and keyboard gallery navigation, the FAQ, creator link and the encoded APK address.
+
 ## Version 1.1.4
 
 - All 18 local and 36 Android tests passed. Both APKs built successfully. Lint reported 0 errors and 5 warnings.
 - Installed signed v1.1.4 over v1.1.3 on a Pixel 7 Android 17 emulator. The signing certificates matched. The profile name, five ideas, five links, cluster and photo remained.
-- The [GitHub invitation](screenshots/star-prompt.png) appeared on launch. After selecting **No thanks** and forcing a cold restart, the board opened without the invitation. The Profile link handed Android the exact repository URL. Chrome opened its first-run screen.
+- The [GitHub invitation](https://github.com/hirak8918/Catalyst/blob/v1.1.4/screenshots/star-prompt.png) appeared on launch. After selecting **No thanks** and forcing a cold restart, the board opened without the invitation. The Profile link handed Android the exact repository URL. Chrome opened its first-run screen.
 - Automated tests checked that the invitation waits for saved ideas, yields to blocking dialogs and opens GitHub only on an explicit tap. Opening the Profile link first also suppresses the invitation.
 
 ## Version 1.1.3
@@ -59,7 +69,7 @@ Tested on a Pixel 7 Android 17 emulator (API 37, x86_64, 16 KB pages) with Andro
 
 **Final result** — 8 local tests passed, 12 Android tests passed in 33.07 seconds, and both APK signatures verified. Debug and release builds completed. Android Lint reported 0 errors and 14 warnings, covering available dependency updates, the adaptive icon folder qualifier and legacy backup configuration. App backups are disabled.
 
-## Journeys
+## Original journeys (v1.0.x)
 
 | Check | Observed result |
 | --- | --- |

@@ -11,11 +11,26 @@ class SearchTest {
     private val ideas = listOf(first, second, third)
 
     @Test
-    fun queryMatchesPartialTitlesOnlyIgnoringCaseAndOuterSpaces() {
-        assertEquals(listOf(first, third), searchIdeas(ideas, "  AFÉ "))
+    fun queryMatchesTitlesAndBodiesIgnoringCaseAndOuterSpaces() {
+        assertEquals(ideas, searchIdeas(ideas, "  AFÉ "))
         assertEquals(listOf(first), searchIdeas(ideas, "% ☕"))
         assertEquals(emptyList<Idea>(), searchIdeas(ideas, "unknown"))
         assertEquals(ideas, searchIdeas(ideas, " \n"))
+    }
+
+    @Test
+    fun matchesClustersAndLinkDomainsAndReturnsContext() {
+        val item = second.copy(body = "x".repeat(700) + " https://catalyst.example/film", cluster = "Fieldwork")
+        assertEquals(listOf(item), searchIdeas(listOf(item), "WORK"))
+        val hit = searchBoard(7, "Studio", listOf(item), "EXAMPLE").single()
+        assertEquals(7L, hit.boardId)
+        assertEquals(true, hit.detail.contains("catalyst.example"))
+    }
+
+    @Test
+    fun shortNotesKeepTheWholeFirstLineAroundAMatch() {
+        val note = first.copy(body = "Collect sounds from the train station at midnight.")
+        assertEquals(note.body, searchBoard(2, "Studio", listOf(note), "midnight").single().detail)
     }
 
     @Test

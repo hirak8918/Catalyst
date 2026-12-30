@@ -1,5 +1,6 @@
 package dev.catalyst.board
 
+import android.text.format.DateUtils
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -93,10 +95,22 @@ private fun TabLabel(tab: Page, active: Boolean, modifier: Modifier) {
 
 @Composable
 internal fun PageTitle(label: String, action: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f).semantics { heading() }, color = ink,
+    val color = MaterialTheme.colorScheme.onBackground
+    val title: @Composable () -> Unit = {
+        Text(label, Modifier.semantics { heading() }, color = color,
             fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
-        action()
+    }
+    val header = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+    if (LocalDensity.current.fontScale > 1.25f) {
+        Column(header, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            title()
+            action()
+        }
+    } else {
+        Row(header, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            title()
+            action()
+        }
     }
 }
 
@@ -104,33 +118,46 @@ internal fun PageTitle(label: String, action: @Composable () -> Unit) {
 internal fun BoardsPage(boards: List<BoardSummary>, active: Long, modifier: Modifier,
                         scroll: LazyGridState, create: (String) -> Unit, open: (Long) -> Unit) {
     var creating by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
     Column(modifier.widthIn(max = 800.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
         PageTitle("Boards") {
             if (boards.isNotEmpty()) CreateButton { creating = true }
         }
         if (boards.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(Modifier.background(field, RoundedCornerShape(24.dp)).padding(18.dp),
+                Column(Modifier.background(colors.background, RoundedCornerShape(24.dp)).padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Symbol(Mark.Cluster, red, 48.dp)
-                    Text("You don’t have any boards yet.", fontSize = 22.sp, lineHeight = 28.sp,
+                    Symbol(Mark.Cluster, colors.primary, 48.dp)
+                    Text("You don’t have any boards yet.", color = colors.onBackground, fontSize = 22.sp, lineHeight = 28.sp,
                         fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     CreateButton { creating = true }
                 }
             }
         } else {
-            LazyVerticalGrid(GridCells.Adaptive(152.dp), state = scroll, contentPadding = PaddingValues(vertical = 8.dp),
+            val recent = remember(boards) { boards.sortedByDescending { it.updatedAt } }
+            val now = remember(recent) { System.currentTimeMillis() }
+            val cell = if (LocalDensity.current.fontScale > 1.25f) 240.dp else 152.dp
+            LazyVerticalGrid(GridCells.Adaptive(cell), state = scroll, contentPadding = PaddingValues(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(boards, key = { it.id }) { board ->
+                items(recent, key = { it.id }) { board ->
                     val selected = active == board.id
-                    val fg = if (selected) cream else ink
+                    val fg = if (selected) colors.surface else colors.onSurface
                     Column(Modifier.testTag("board${board.id}").semantics { this.selected = selected }
-                        .action({ open(board.id) }).paper(if (selected) ink else cream).padding(14.dp)) {
+                        .action({ open(board.id) }).paper(if (selected) colors.onSurface else colors.surface).padding(14.dp)) {
+                        if (selected) Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Symbol(Mark.Check, fg, 16.dp)
+                            Text("Current", fontSize = 13.sp, color = fg, fontWeight = FontWeight.SemiBold)
+                        } else Spacer(Modifier.height(24.dp))
                         BoardMiniMap(board, fg)
                         Text(board.name, maxLines = 2, overflow = TextOverflow.Ellipsis, color = fg,
                             fontWeight = FontWeight.Bold, fontSize = 19.sp, lineHeight = 23.sp)
                         val count = board.ideas.size
                         Text(if (count == 1) "1 idea" else "$count ideas", color = fg.copy(.72f), fontSize = 14.sp)
+                        if (board.updatedAt > 0) {
+                            Text(DateUtils.getRelativeTimeSpanString(board.updatedAt, now, DateUtils.MINUTE_IN_MILLIS).toString(),
+                                color = fg.copy(.78f), fontSize = 13.sp, lineHeight = 18.sp)
+                        }
                     }
                 }
             }
@@ -156,5 +183,6 @@ internal fun BoardsPage(boards: List<BoardSummary>, active: Long, modifier: Modi
 
 @Composable
 private fun CreateButton(onClick: () -> Unit) {
-    LabelButton("Create", "createBoard", onClick, Mark.Plus, color = ink, foreground = cream)
+    LabelButton("Create", "createBoard", onClick, Mark.Plus, color = MaterialTheme.colorScheme.onSurface,
+        foreground = MaterialTheme.colorScheme.surface)
 }

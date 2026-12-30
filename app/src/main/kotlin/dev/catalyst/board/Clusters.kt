@@ -50,8 +50,8 @@ internal fun ClusterPicker(current: String?, names: List<String>, choose: (Strin
                     singleLine = true, label = { Text("New cluster name") })
                 names.forEach { name ->
                     TextButton({ select(name) }, Modifier.fillMaxWidth()) {
-                        Text(name, Modifier.weight(1f), color = ink)
-                        if (current == name) Symbol(Mark.Check, red)
+                        Text(name, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+                        if (current == name) Symbol(Mark.Check, MaterialTheme.colorScheme.primary)
                     }
                 }
                 if (current != null) TextButton({ select(null) }) { Text("Remove from cluster") }
@@ -72,28 +72,32 @@ internal fun ClusterRegions(ideas: List<Idea>, camera: State<Camera>, drag: Stat
     val groups = remember(ideas) { ideas.filter { it.cluster != null }.groupBy { it.cluster!! } }
     if (groups.isEmpty()) return
     val resources = LocalResources.current
-    val label = remember(resources) { TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
-        color = ink.toArgb()
+    val foreground = MaterialTheme.colorScheme.onBackground
+    val label = remember(resources, foreground) { TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
+        color = foreground.toArgb()
         typeface = resources.getFont(R.font.space_medium)
     } }
     Canvas(Modifier.fillMaxSize()) {
         val cam = camera.value
         val unit = density * cam.zoom
         val moving = drag.value
-        label.textSize = 12 * unit
+        label.textSize = (15 * unit).coerceIn(12.dp.toPx(), 22.dp.toPx())
+        val labelSpace = maxOf(34 * unit, label.textSize * 1.7f)
         groups.forEach { (name, members) ->
             fun Idea.at() = if (id == moving?.id) position + moving.delta else position
             val left = members.minOf { it.at().x } - PAPER_WIDTH / 2 - 12
             val right = members.maxOf { it.at().x } + PAPER_WIDTH / 2 + 12
-            val top = members.minOf { it.at().y } - PAPER_HEIGHT / 2 - 34
+            val top = members.minOf { it.at().y } - PAPER_HEIGHT / 2 - labelSpace / unit
             val bottom = members.maxOf { it.at().y } + PAPER_HEIGHT / 2 + 12
             val start = center + (Offset(left, top) - cam.origin) * unit
             val area = Size((right - left) * unit, (bottom - top) * unit)
             val radius = CornerRadius(20 * unit)
-            drawRoundRect(ink.copy(.065f), start, area, radius)
-            drawRoundRect(ink.copy(.22f), start, area, radius, style = Stroke(unit))
+            drawRoundRect(foreground.copy(.065f), start, area, radius)
+            drawRoundRect(foreground.copy(.22f), start, area, radius, style = Stroke(unit))
+            if (area.width < 42.dp.toPx()) return@forEach
             val text = TextUtils.ellipsize(name, label, area.width - 32 * unit, TextUtils.TruncateAt.END)
-            drawContext.canvas.nativeCanvas.drawText(text.toString(), start.x + 16 * unit, start.y + 21 * unit, label)
+            val baseline = start.y + (labelSpace - label.ascent() - label.descent()) / 2
+            drawContext.canvas.nativeCanvas.drawText(text.toString(), start.x + 16 * unit, baseline, label)
         }
     }
 }

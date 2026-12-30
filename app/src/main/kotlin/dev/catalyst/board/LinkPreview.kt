@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -90,29 +91,42 @@ private fun rememberPreview(link: HttpUrl, online: Boolean): PreviewState {
 }
 
 @Composable
-internal fun LinkCard(url: String, title: String, modifier: Modifier = Modifier) {
+internal fun LinkCard(url: String, title: String, modifier: Modifier = Modifier, foreground: Color = ink) {
     val link = remember(url) { url.toHttpUrl() }
     val preview = rememberPreview(link, online = false).preview
     val image = preview?.image
-    val label = title.takeUnless { it.isBlank() || it == url } ?: preview?.title.orEmpty()
+    val label = title.linkCaption().ifBlank { preview?.title.orEmpty() }.ifBlank {
+        if (link.youtubeVideoId() != null) "YouTube video" else link.pageName().orEmpty()
+    }
+    val host = link.host.removePrefix("www.")
+    val hostOnly = label.isBlank() && image == null
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Symbol(Mark.Connect, red, 14.dp)
-            Text(link.host, color = ink.copy(.7f), fontWeight = FontWeight.Medium, fontSize = 11.sp,
-                lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Symbol(Mark.Connect, foreground, 16.dp)
+            Text(host, color = if (hostOnly) foreground else foreground.copy(.8f),
+                fontWeight = FontWeight.Medium, fontSize = if (hostOnly) 16.sp else 12.sp,
+                lineHeight = if (hostOnly) 20.sp else 15.sp, maxLines = if (hostOnly) 3 else 1,
+                overflow = TextOverflow.Ellipsis)
         }
         if (image != null) {
             Image(image.asImageBitmap(), null, Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop)
         }
-        if (label.isNotBlank()) Text(label, color = ink, fontSize = 15.sp, lineHeight = 18.sp,
+        if (label.isNotBlank()) Text(label, color = foreground, fontSize = 16.sp, lineHeight = 19.sp,
             fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (image == null) {
-            Text(preview?.description?.takeIf { it.isNotBlank() } ?: url, color = ink.copy(.8f),
-                fontSize = 13.sp, lineHeight = 17.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        if (image == null && !preview?.description.isNullOrBlank()) {
+            Text(preview.description.orEmpty(), color = foreground.copy(.8f),
+                fontSize = 14.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }
+
+// The canvas should identify the page without exposing a pasted query string.
+private val pastedAddress = Regex("""(?i)(?:https?://|(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)/)\S+""")
+internal fun String.linkCaption() = replace(pastedAddress, "").trim()
+
+private fun HttpUrl.pageName() = pathSegments.lastOrNull { it.isNotBlank() }
+    ?.replace('-', ' ')?.replace('_', ' ')
 
 @Composable
 internal fun LinkPreview(url: String) = key(url) {
@@ -132,7 +146,7 @@ internal fun LinkPreview(url: String) = key(url) {
                 .clip(RoundedCornerShape(10.dp)).testTag("linkThumbnail"), contentScale = ContentScale.Crop)
         }
         val title = preview?.title?.takeIf { it.isNotBlank() }
-            ?: link.pathSegments.lastOrNull { it.isNotBlank() }?.replace('-', ' ')?.replace('_', ' ')
+            ?: link.pageName()
         if (title != null) Text(title, color = cream, fontWeight = FontWeight.SemiBold,
             fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val detail = error ?: if (state.loading) "Loading…" else preview?.description

@@ -17,6 +17,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -67,13 +69,28 @@ class IdeaJourneyTest {
     }
 
     private fun node(tag: String) = compose.onNodeWithTag(tag)
+    private fun awaitTag(tag: String) {
+        compose.waitUntil(8000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun scrollTo(tag: String) {
+        node("profileList").performScrollToNode(hasTestTag(tag))
+    }
+
     private fun click(tag: String) = node(tag).performClick()
 
     @Test
     fun starInviteOpensOnlyTheProjectOnExplicitTap() {
         preferences.edit { remove("starPromptSeen") }
         runBlocking { reader.save(Idea(1, "Scene", "", 0, 0f, 0f, 0f, 1, 1)) }
+        runBlocking {
+            reader.save(Idea(2, "Other", "", 0, 0f, 200f, 0f, 2, 2))
+            reader.connect(Link(1, 2))
+        }
         start()
+        compose.onNodeWithText("Enjoying Catalyst?").assertDoesNotExist()
+        click("tabProfile")
+        scrollTo("starInvite")
         compose.onNodeWithText("Enjoying Catalyst?").assertIsDisplayed()
         assertTrue(opened.isEmpty())
         compose.onNodeWithText("Open GitHub").performClick()
@@ -89,13 +106,14 @@ class IdeaJourneyTest {
         compose.onNodeWithText("Enjoying Catalyst?").assertDoesNotExist()
         assertTrue(!preferences.getBoolean("starPromptSeen", false))
         click("tabProfile")
+        scrollTo("github")
         node("github").performScrollTo().performClick()
         assertEquals(listOf("https://github.com/hirak8918/Catalyst"), opened)
         assertTrue(preferences.getBoolean("starPromptSeen", false))
     }
 
     @Test
-    fun blockingDialogDefersInviteAndDecliningPersists() {
+    fun inlineInvitationWaitsForMilestoneAndDecliningPersists() {
         preferences.edit { remove("starPromptSeen") }
         val session = mutableStateOf(0)
         val blocked = mutableStateOf(true)
@@ -107,8 +125,7 @@ class IdeaJourneyTest {
         val invite = compose.onNodeWithText("No thanks")
         invite.assertDoesNotExist()
         compose.runOnIdle { blocked.value = false }
-        invite.assertDoesNotExist()
-        compose.runOnIdle { session.value++ }
+        invite.assertIsDisplayed()
         invite.performClick()
         invite.assertDoesNotExist()
         compose.runOnIdle { session.value++ }
@@ -220,7 +237,8 @@ class IdeaJourneyTest {
         start()
         node("add").assertIsDisplayed().performClick()
         val tooLong = "x".repeat(MAX_TITLE + 1)
-        node("title").assertIsFocused().performTextReplacement(tooLong)
+        node("body").assertIsFocused()
+        node("title").performTextReplacement(tooLong)
         node("save").assertIsNotEnabled()
         node("title").performTextReplacement("   ")
         node("save").assertIsNotEnabled()
@@ -267,9 +285,11 @@ class IdeaJourneyTest {
         click("overview")
         click("search")
         node("query").performTextInput("untitled clue")
-        node("noResults").assertIsDisplayed()
+        awaitTag("result2")
+        node("result2").assertIsDisplayed()
         node("query").performTextReplacement("GhThO")
         val target = ideas[3]
+        awaitTag("result${target.id}")
         node("result${target.id}").assertIsDisplayed().performClick()
         node("query").assertDoesNotExist()
         persisted {
@@ -278,6 +298,58 @@ class IdeaJourneyTest {
         click("idea${target.id}")
         node("title").assertTextContains("Lighthouse")
         node("body").assertTextContains("Keys, notes & a map 🗝")
+    }
+
+    @Test
+    fun relatedDraftAndUndoKeepBothIdeas() {
+        start()
+        click("emptyWrite")
+        node("body").performTextInput("Night train")
+        node("connect").assertDoesNotExist()
+        click("save")
+        click("relatedIdea")
+        click("closeEditor")
+        assertEquals(1, runBlocking { reader.load() }.ideas.size)
+        click("idea1")
+        click("related")
+        node("body").performTextInput("Station lights")
+        click("save")
+        val pair = persisted { it.ideas.size == 2 && it.links == setOf(Link(1, 2)) }
+        assertTrue(pair.ideas.first().y != pair.ideas.last().y)
+        click("undoLink")
+        persisted { it.ideas.size == 2 && it.links.isEmpty() }
+        click("idea1")
+        click("connect")
+        click("idea2")
+        click("undoLink")
+        click("finish")
+        persisted { it.ideas.size == 2 && it.links.isEmpty() }
+    }
+
+    @Test
+    fun profileSearchCrossesBoardsAndPreviewIsOptional() {
+        runBlocking {
+            reader.save(Idea(1, "First", "Platform at midnight", 0, 0f, 0f, 0f, 1, 1))
+            reader.workspace(create = "Scripts")
+            reader.save(Idea(1, "Second", "Opening scene", 0, 0f, 0f, 0f, 2, 2))
+        }
+        start()
+        click("tabProfile")
+        click("shareProfile")
+        awaitTag("sharePreview")
+        node("sharePreview").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        scrollTo("darkMode")
+        click("darkMode")
+        click("darkMode")
+        scrollTo("findIdea")
+        click("findIdea")
+        node("query").performTextInput("midnight")
+        awaitTag("result1-1")
+        click("result1-1")
+        compose.waitUntil(8000) { compose.onAllNodesWithTag("idea1").fetchSemanticsNodes().isNotEmpty() &&
+            runBlocking { reader.load().ideas.firstOrNull()?.title == "First" } }
+        node("idea1").assertContentDescriptionContains("First")
     }
 
     @Test

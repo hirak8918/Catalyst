@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -149,7 +150,16 @@ fun InvestigationBoard(
     ) {
         val pins = remember(board.ideas) { board.ideas.associate { it.id to it.pin } }
         ClusterRegions(board.ideas, camera, drag)
-        Threads(board.links, pins, camera, drag, source)
+        val anchor = source ?: focused ?: lifted
+        val neighbors = remember(anchor, board.links) {
+            if (anchor == null) emptySet() else buildSet {
+                for (link in board.links) when (anchor) {
+                    link.a -> add(link.b)
+                    link.b -> add(link.a)
+                }
+            }
+        }
+        Threads(board.links, pins, camera, drag, anchor)
 
         // Recompose the set of papers only at viewport boundaries. Panning and
         // zooming within it only update the individual graphics layers.
@@ -161,15 +171,20 @@ fun InvestigationBoard(
                 ordered.filter { abs(it.x - cam.x) < halfWidth && abs(it.y - cam.y) < halfHeight }
             }
         }
-        if (board.ideas.size > 24 && board.camera.zoom < .4f) {
-            Miniatures(visible, camera, drag, source, focused, onTap, onMove)
+        // Use the apparent size of each card, independent of the size of the board.
+        val projectedWidth = PAPER_WIDTH * board.camera.zoom
+        if (projectedWidth < 56f) {
+            Miniatures(visible, camera, drag, source, anchor, neighbors, onTap, onMove)
         } else visible.forEach { idea ->
             key(idea.id) {
                 ProjectedPaper(
                     idea, camera, drag,
                     pressed = idea.id == pressed,
                     lifted = idea.id == lifted,
-                    highlighted = idea.id == focused || idea.id == source,
+                    compact = projectedWidth < 108f,
+                    highlighted = idea.id == anchor,
+                    neighbor = idea.id in neighbors,
+                    dimmed = anchor != null && idea.id != anchor && idea.id !in neighbors,
                     connecting = source != null,
                     onTap = onTap,
                     onMove = onMove,
@@ -186,7 +201,10 @@ private fun ProjectedPaper(
     drag: State<PaperDrag?>,
     pressed: Boolean,
     lifted: Boolean,
+    compact: Boolean,
     highlighted: Boolean,
+    neighbor: Boolean,
+    dimmed: Boolean,
     connecting: Boolean,
     onTap: (Long) -> Unit,
     onMove: (Long, Float, Float) -> Unit,
@@ -201,6 +219,13 @@ private fun ProjectedPaper(
         tween(140, easing = snap),
         label = "Paper pickup",
     )
+    val opacity by animateFloatAsState(
+        if (dimmed && !lifted && !pressed) {
+            // In connect mode, unrelated papers remain available as targets.
+            if (connecting) .82f else .44f
+        } else 1f,
+        tween(140, easing = snap), label = "Connection emphasis",
+    )
     val modifier = Modifier
         .zIndex(if (lifted) 1f else 0f)
         .graphicsLayer {
@@ -211,12 +236,14 @@ private fun ProjectedPaper(
             translationX = projected.x
             translationY = projected.y + (PAPER_HEIGHT / 2 - PIN_Y) * density
             rotationZ = idea.rotation
+            alpha = opacity
             scaleX = cam.zoom * feedback
             scaleY = scaleX
         }
         .requiredSize(PAPER_WIDTH.dp, PAPER_HEIGHT.dp)
-        .paperSemantics(idea, connecting, highlighted, onTap, onMove)
-    StickyPaper(idea, highlighted, lifted, modifier)
+        .paperSemantics(idea, connecting, highlighted || neighbor, onTap, onMove)
+    if (compact) CompactPaper(idea, highlighted || lifted, modifier)
+    else StickyPaper(idea, highlighted, lifted, modifier)
 }
 
 internal fun Modifier.paperSemantics(
@@ -267,6 +294,7 @@ private fun Threads(
         }
     }
 
+    val thread = MaterialTheme.colorScheme.primary
     Canvas(Modifier.fillMaxSize()) {
         val cam = camera.value
         val unit = density * cam.zoom
@@ -285,7 +313,9 @@ private fun Threads(
                 minOf(start.y, end.y) > size.height + fiber || maxOf(start.y, end.y) < -16 * unit
             ) continue
             if (link in added) end = start + (end - start) * progress.value
-            drawLine(red, start, end, fiber)
+            val active = source == link.a || source == link.b
+            val tint = if (source == null || active) thread else thread.copy(alpha = .2f)
+            drawLine(tint, start, end, if (active) fiber * 1.5f else fiber)
         }
     }
 }

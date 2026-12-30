@@ -41,7 +41,9 @@ internal fun BoardMenu(model: BoardViewModel, board: Board, visible: Boolean, cl
             title = { Text("Board", fontWeight = FontWeight.SemiBold) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("${board.ideas.size} ideas  /  ${board.links.size} links", color = ink.copy(.7f))
+                    val ideas = if (board.ideas.size == 1) "1 idea" else "${board.ideas.size} ideas"
+                    val links = if (board.links.size == 1) "1 link" else "${board.links.size} links"
+                    Text("$ideas  /  $links", color = MaterialTheme.colorScheme.onSurface.copy(.7f))
                     val groups = board.ideas.mapNotNull { it.cluster }.distinct().sorted()
                     if (groups.isNotEmpty()) {
                         Text("Zoom to cluster", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))

@@ -28,3 +28,18 @@
   --press: 140ms;
   --gap: clamp(18px, 3vw, 42px);
 }
+@media (prefers-color-scheme: dark) {
+  body { --field: #161618 }
+  header, .intro, #tour, .skip {
+    --card: #252527;
+    --ink: #faf9f5;
+    --muted: #c7c7ca;
+    --line: #515154;
+    --grid: rgb(250 249 245 / 18%);
+    --accent: #ff786f;
+    --shade: rgb(0 0 0 / 34%);
+    color: var(--ink);
+  }
+  .info { background: #0e0e10 }
+  .identity img { filter: brightness(0) invert(1) }
+}

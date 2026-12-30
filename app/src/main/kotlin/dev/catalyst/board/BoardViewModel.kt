@@ -38,7 +38,7 @@ class BoardViewModel(
         val current = board ?: return@derivedStateOf emptyList()
         directory.map { summary ->
             if (summary.id != activeBoardId) summary else summary.copy(
-                ideas = current.ideas.map { MapIdea(it.id, it.title, it.color, it.cluster, it.x, it.y) },
+                ideas = current.ideas.map { MapIdea(it.id, it.displayName, it.color, it.cluster, it.x, it.y, it.updatedAt) },
                 links = current.links,
             )
         }
@@ -60,6 +60,13 @@ class BoardViewModel(
         private set
     var generation by mutableIntStateOf(0)
         private set
+    var lastConnection by mutableStateOf<Link?>(null)
+        private set
+    private var relatedTo: Long? = null
+        set(value) {
+            field = value
+            state["relatedTo"] = value
+        }
 
     private var sequence = 0L
     private var width = 360f
@@ -109,7 +116,9 @@ class BoardViewModel(
             isNew = draft != null && state.get<Boolean>("new") == true
             source = saved.ideas.find { it.id == state.get<Long>("source") }?.id
             // A new, blank editor can outlive the process while the system photo picker is open.
-            if (draft == null && state.get<Boolean>("new") == true) add()
+            if (draft == null && state.get<Boolean>("new") == true) {
+                createDraft(saved.ideas.find { it.id == state.get<Long>("relatedTo") })
+            }
         }
     }
 
@@ -120,6 +129,7 @@ class BoardViewModel(
     fun retry() { retries.trySend(Unit) }
 
     private fun showWorkspace(data: WorkspaceData) {
+        lastConnection = null
         activeBoardId = data.activeId
         directory = data.summaries
         lastCamera = data.board.camera
@@ -188,16 +198,27 @@ class BoardViewModel(
         }
     }
 
-    fun add() {
+    fun add() = createDraft(null)
+
+    fun addRelated(id: Long) {
+        if (draft?.id == id && draft?.hasContent == true) closeEditor()
+        val parent = board?.ideas?.find { it.id == id } ?: return
+        createDraft(parent)
+    }
+
+    private fun createDraft(parent: Idea?) {
         val current = board ?: return
         if (busy || switching || draft != null || source != null) return
-        val (x, y) = current.freeSpot()
+        val (x, y) = current.freeSpot(parent)
         val id = (current.ideas.maxOfOrNull { it.id } ?: 0L) + 1
         val now = System.currentTimeMillis()
         edit(Idea(id, "", "", 0, x, y, 0f, now, now), true)
+        relatedTo = parent?.id
     }
 
     private fun edit(idea: Idea?, creating: Boolean = false) {
+        relatedTo = null
+        if (idea != null) lastConnection = null
         draft = idea
         isNew = creating
         state["boardId"] = activeBoardId
@@ -229,9 +250,16 @@ class BoardViewModel(
         val saved = idea.copy(updatedAt = System.currentTimeMillis())
         ensureFirstBoard()
         draft = saved
-        board = current.copy(ideas = if (old == null) current.ideas + saved else
+        val parent = relatedTo
+        val thread = parent?.let { Link.between(it, saved.id) }
+        if (thread != null) {
+            lastConnection = thread
+            relatedTo = null
+        }
+        board = current.copy(links = if (thread == null) current.links else current.links + thread,
+            ideas = if (old == null) current.ideas + saved else
             current.ideas.map { if (it.id == saved.id) saved else it })
-        enqueue { store.save(saved) }
+        enqueue { store.save(saved, parent) }
     }
 
     fun closeEditor() {
@@ -261,13 +289,14 @@ class BoardViewModel(
             val link = Link.between(from, id)
             if (link in current.links) return
             board = current.copy(links = current.links + link)
+            lastConnection = link
             enqueue { store.connect(link) }
         }
     }
 
     fun startConnecting() {
         val note = draft ?: return
-        if (!note.hasContent) return
+        if (!note.hasContent || board?.ideas?.none { it.id != note.id } != false) return
         closeEditor()
         source = note.id
         state["source"] = note.id
@@ -281,9 +310,21 @@ class BoardViewModel(
 
     fun removeLink(id: Long) {
         val from = draft?.id ?: return
-        val current = board ?: return
         if (from == id) return
-        val link = Link.between(from, id)
+        unlink(Link.between(from, id))
+    }
+
+    fun clearUndo() { lastConnection = null }
+
+    fun undoConnection() {
+        if (busy || switching) return
+        lastConnection?.let { unlink(it) }
+    }
+
+    private fun unlink(link: Link) {
+        val current = board ?: return
+        if (lastConnection == link) lastConnection = null
+        if (link !in current.links) return
         board = current.copy(links = current.links - link)
         enqueue { store.disconnect(link) }
     }
@@ -292,6 +333,7 @@ class BoardViewModel(
         val id = draft?.id ?: return
         val current = board ?: return
         editJob?.cancel()
+        lastConnection = null
         edit(null)
         if (current.ideas.none { it.id == id }) return
         val remaining = current.ideas.filterNot { it.id == id }
@@ -316,13 +358,18 @@ class BoardViewModel(
     internal fun transfer(context: Context, task: BoardTask, uri: Uri) {
         if (busy || switching || draft != null || source != null) return
         val snapshot = board ?: return
+        lastConnection = null
         flush()
         busy = true
         enqueue {
             try {
                 require(uri.scheme == "content")
                 when (task) {
-                    BoardTask.Export -> BoardFiles.export(context, snapshot, uri)
+                    BoardTask.Export -> {
+                        BoardFiles.export(context, snapshot, uri)
+                        context.getSharedPreferences("profile", Context.MODE_PRIVATE).edit()
+                            .putBoolean("exportedBoard", true).apply()
+                    }
                     BoardTask.Backup -> BoardFiles.backup(context, snapshot, uri)
                     BoardTask.Restore -> {
                         val restored = BoardFiles.restore(context, uri)
@@ -350,6 +397,21 @@ class BoardViewModel(
     }
 
     fun dismissMessage() { fileMessage = null }
+
+    internal suspend fun search(query: String, all: Boolean): List<SearchHit> {
+        val id = activeBoardId
+        val current = board?.ideas.orEmpty()
+        val others = if (all) directory.filter { it.id != id } else emptyList()
+        val name = activeBoardName ?: FIRST_BOARD
+        return kotlinx.coroutines.withContext(Dispatchers.Default) {
+            buildList {
+                addAll(searchBoard(id, name, current, query))
+                for (other in others) {
+                    addAll(searchBoard(other.id, other.name, store.otherIdeas(other.id), query))
+                }
+            }
+        }
+    }
 
     fun focusCluster(name: String) { action = BoardAction(++sequence, null, cluster = name) }
     fun overview() { action = BoardAction(++sequence, null) }

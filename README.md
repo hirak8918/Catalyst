@@ -1,6 +1,6 @@
 # Catalyst
 
-Capture an idea. Connect the dots.
+**[Catalyst v1.2.0](https://github.com/hirak8918/Catalyst/releases/tag/v1.2.0)** · Android 8.0+ · MIT
 
 [Visit the Catalyst website](https://hirak8918.github.io/Catalyst/) · [Download the Android APK](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk)
 
@@ -12,7 +12,7 @@ Catalyst is a local-first Android workspace for sudden ideas. Collect notes, pho
   <img src="screenshots/profile.png" width="32%" alt="Profile name, idea map and totals">
 </p>
 
-[Browse screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.1.4/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
+[Browse screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.2.0/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
 
 ## Install and update
 
@@ -26,13 +26,14 @@ Tap **Update now** to download the APK. Catalyst checks the file size, SHA-256 d
 
 ## Support Catalyst
 
-Open **Profile → Star Catalyst on GitHub**, then tap **Star** on the repository. Catalyst also offers this link once when you launch the app with saved ideas. Choose **No thanks** to dismiss the invitation. Catalyst remembers this on your device and never checks whether you starred the project.
+Open **Profile** and scroll to **Star Catalyst on GitHub**. After you connect ideas or export a board, an invitation can appear here. Choose **Open GitHub** to visit the repository or **No thanks** to dismiss it. Catalyst remembers your choice locally and never checks whether you starred the project.
 
 ## Get around
 
-- **Canvas** opens your active board. Tap **+** at the lower right above the dock to add an idea. Text and attachments save automatically. A photo or voice note can stand alone.
-- **Boards** shows a preview and idea count for each board. Tap **Create** to name a new one, or tap a board to switch to it.
-- **Profile** shows your totals and an interactive map. Tap a point to jump to a board or idea. Choose **Add profile name** to put your name or handle on the card. It stays on your device until you share the PNG. Clear the field and save to hide your name. The image includes your totals and graph, with no board names, idea titles, note text or attachments.
+- **Canvas** opens your active board. On an empty board, choose **Write an idea**, **Photo** or **Voice**. Use **Full editor** to add an optional title and color. Tap **+** above the dock to add another idea. Text and attachments save automatically. A photo or voice note can stand alone.
+- **Boards** lists recently edited boards first, with previews, idea counts and a **Current** marker. Tap **Create** to name a new one, or tap a board to switch to it.
+- **Profile** shows your totals and an interactive map. Pinch to zoom or tap a point to jump to a board or idea. Choose **Add name** to put your name or handle on the card. Tap **Share card** to preview the image before choosing **Share PNG**. It stays on your device until you share the PNG. Clear the field and save to hide your name. The image includes your totals and graph, with no board names, idea titles, note text or attachments.
+- **Dark mode** in Profile overrides your phone’s theme. The setting persists across launches.
 
 ## Use the board
 
@@ -43,8 +44,9 @@ Open **Profile → Star Catalyst on GitHub**, then tap **Star** on the repositor
 - **Export as PNG** saves an image of the entire board. Long notes are abbreviated and audio is marked with a label. Image size is limited to 4096 pixels per edge and 6 megapixels.
 - **Back up board** saves the active board as an unencrypted ZIP with its notes, links, clusters, position, photos and recordings. Back up each board separately and keep the files private. **Restore backup** replaces only the active board after confirmation. To keep its contents, create a new board before restoring. Limits are 10,000 cards, 100,000 connections, 16 MiB of text, 20 MiB per attachment and 1 GiB total media.
 - Drag the background to pan. Pinch to zoom. Hold a card until it lifts, then move it. Tap the frame icon to see all ideas.
+- **Related idea** creates a second card next to the first. In any card, **Add related** starts a new linked idea. **Undo** removes the most recent thread and keeps both cards.
 - Tap a card to edit. Choose **Connect**, tap each target, then **Done**. Each thread saves immediately. In the editor, tap a linked idea to open it or its **×** to remove that thread.
-- Tap the magnifying glass to search any part of a title. Pick a result to center and highlight that card. A blank search lists every idea, including untitled ones.
+- Tap the magnifying glass to search titles, note text, URLs and cluster names. Choose **All boards** to search everywhere, or open **Find an idea** in Profile. Pick a result to center and highlight that card. A blank search lists every idea, including untitled ones.
 
 ## Build and run
 

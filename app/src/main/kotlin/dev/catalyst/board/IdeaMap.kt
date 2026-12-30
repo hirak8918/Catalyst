@@ -3,12 +3,19 @@ package dev.catalyst.board
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.*
 
 internal data class MapPoint(val board: BoardSummary, val idea: MapIdea?, val position: Offset, val degree: Int)
@@ -52,17 +59,36 @@ internal fun ideaMap(boards: List<BoardSummary>): IdeaMap {
 
 @Composable
 internal fun BoardMiniMap(board: BoardSummary, fg: Color) {
-    val graph = remember(board) { ideaMap(listOf(board)) }
-    Canvas(Modifier.fillMaxWidth().height(100.dp)) {
-        fun at(p: Offset) = Offset(p.x * size.width, p.y * size.height * .92f)
-        for ((a, b) in graph.threads) drawLine(fg.copy(.6f), at(a), at(b), 1.25.dp.toPx())
-        val hub = at(graph.points.first().position)
-        for (point in graph.points) {
-            if (point.idea == null) continue
-            val p = at(point.position)
-            drawLine(fg.copy(.25f), hub, p, 1.dp.toPx())
-            drawCircle(fg, (3 + point.degree.coerceAtMost(5) * .6f).dp.toPx(), p)
+    val area = Modifier.fillMaxWidth().height(100.dp)
+    if (board.ideas.isEmpty()) {
+        Box(area, contentAlignment = Alignment.Center) {
+            Text("Empty canvas", color = fg.copy(.72f), fontSize = 14.sp)
         }
-        drawCircle(signal, 6.dp.toPx(), hub)
+        return
+    }
+    // Preserve the user's spatial arrangement without loading any photo or note bodies.
+    val positions = remember(board.ideas) { board.ideas.associate { it.id to Offset(it.x, it.y) } }
+    Canvas(area) {
+        val left = positions.values.minOf { it.x }
+        val top = positions.values.minOf { it.y }
+        val extent = Offset(positions.values.maxOf { it.x } - left, positions.values.maxOf { it.y } - top)
+        val origin = Offset(left, top) + extent / 2f
+        val margin = 10.dp.toPx()
+        val scale = minOf((size.width - margin) / (extent.x + PAPER_WIDTH),
+            (size.height - margin) / (extent.y + PAPER_HEIGHT), 36.dp.toPx() / PAPER_WIDTH)
+        val width = (PAPER_WIDTH * scale).coerceAtLeast(3.dp.toPx())
+        val paper = Size(width, width * PAPER_HEIGHT / PAPER_WIDTH)
+        val radius = CornerRadius(width * .13f)
+        fun at(point: Offset) = center + (point - origin) * scale
+        for ((a, b) in board.links) {
+            val start = positions[a] ?: continue
+            val end = positions[b] ?: continue
+            drawLine(signal, at(start), at(end), 1.25.dp.toPx())
+        }
+        for (idea in board.ideas) {
+            val corner = at(positions.getValue(idea.id)) - Offset(paper.width / 2, paper.height / 2)
+            drawRoundRect(paperColors[idea.color], corner, paper, radius)
+            drawRoundRect(ink.copy(.45f), corner, paper, radius, style = Stroke(.8.dp.toPx()))
+        }
     }
 }

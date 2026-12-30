@@ -16,10 +16,23 @@ import java.io.File
 internal const val CARD_W = 1080
 internal const val CARD_H = 1260
 
-internal val MapPoint.onCard get() = Offset(80f + position.x * 920, 196f + position.y * 694)
+internal data class MapView(val zoom: Float = 1f, val pan: Offset = Offset.Zero) {
+    fun project(position: Offset) = Offset(540f, 543f) + pan +
+        Offset((position.x - .5f) * 920, (position.y - .5f) * 694) * zoom
+
+    fun move(factor: Float, delta: Offset): MapView {
+        val z = (zoom * factor).coerceIn(1f, 6f)
+        val offset = pan * (z / zoom) + delta
+        val mx = 460f * (z - 1f)
+        val my = 347f * (z - 1f)
+        return MapView(z, Offset(offset.x.coerceIn(-mx, mx), offset.y.coerceIn(-my, my)))
+    }
+}
 
 internal class ProfileCard(context: Context, boards: List<BoardSummary>) {
     val graph = ideaMap(boards)
+    private val hubs = graph.points.filter { it.idea == null }.associateBy { it.board.id }
+    private val labelOrder = hubs.values + graph.points.filter { it.idea != null }
     private val logo = requireNotNull(context.getDrawable(R.drawable.ivory_fold)).mutate()
     private val face = context.resources.getFont(R.font.space_medium)
     val ideas = boards.sumOf { it.ideas.size }
@@ -29,7 +42,7 @@ internal class ProfileCard(context: Context, boards: List<BoardSummary>) {
     private val accent = signal.toArgb()
 
     // Only the chosen display name is public. Board and idea labels stay in the app.
-    fun draw(canvas: Canvas, labels: Boolean, displayName: String) {
+    fun draw(canvas: Canvas, labels: Boolean, displayName: String, view: MapView = MapView()) {
         canvas.drawColor(ink.toArgb())
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face }
         fun text(value: String, x: Float, y: Float, size: Float, color: Int = white, weight: Int = 600) {
@@ -60,22 +73,25 @@ internal class ProfileCard(context: Context, boards: List<BoardSummary>) {
             text("No boards yet", 540f, 568f, 48f)
             p.textAlign = Paint.Align.LEFT
         }
-        val hubs = graph.points.filter { it.idea == null }.associateBy { it.board.id }
+        canvas.save()
+        canvas.clipRect(0, 165, CARD_W, 966)
         p.strokeWidth = 3f
         p.color = 0x65ffffff
         for (point in graph.points) {
-            val from = hubs.getValue(point.board.id).onCard
-            val to = point.onCard
+            val from = view.project(hubs.getValue(point.board.id).position)
+            val to = view.project(point.position)
             canvas.drawLine(from.x, from.y, to.x, to.y, p)
         }
         p.strokeWidth = 5f
         p.color = accent
         for ((a, b) in graph.threads) {
-            canvas.drawLine(80 + a.x * 920, 196 + a.y * 694, 80 + b.x * 920, 196 + b.y * 694, p)
+            val from = view.project(a)
+            val to = view.project(b)
+            canvas.drawLine(from.x, from.y, to.x, to.y, p)
         }
-        val scale = (28f / graph.points.size.coerceAtLeast(28)).let { kotlin.math.sqrt(it).coerceAtLeast(.1f) }
+        val scale = (28f / graph.points.size.coerceAtLeast(28)).let { (kotlin.math.sqrt(it) * view.zoom).coerceIn(.1f, 1f) }
         for (point in graph.points) {
-            val pos = point.onCard
+            val pos = view.project(point.position)
             val hub = point.idea == null
             val radius = (if (hub) 30f else 13f + 3f * point.degree.coerceAtMost(4)) * scale
             p.color = ink.toArgb()
@@ -88,28 +104,33 @@ internal class ProfileCard(context: Context, boards: List<BoardSummary>) {
             p.textAlign = Paint.Align.CENTER
             p.textSize = 35f
             p.fontVariationSettings = "'wght' 500"
-            for (node in (hubs.values + graph.points.filter { it.idea != null }).take(20)) {
+            for (node in labelOrder.asSequence().filter {
+                val pos = view.project(it.position)
+                pos.x in 0f..1080f && pos.y in 165f..880f
+            }.take(20)) {
+                val pos = view.project(node.position)
                 val label = node.idea?.let { it.title.ifBlank { "Idea " + it.id } } ?: node.board.name
                 val title = TextUtils.ellipsize(label, p, 295f, TextUtils.TruncateAt.END).toString()
                 val half = p.measureText(title) / 2 + 14
-                val x = node.onCard.x.coerceIn(half + 16, CARD_W - half - 16)
-                val y = node.onCard.y + 76f
+                val x = pos.x.coerceIn(half + 16, CARD_W - half - 16)
+                val y = pos.y + 76f
                 val rect = RectF(x - half, y - 36, x + half, y + 14)
                 if (occupied.any { RectF.intersects(it, rect) } ||
-                    graph.points.any { rect.contains(it.onCard.x, it.onCard.y) }) continue
+                    graph.points.any { val other = view.project(it.position); rect.contains(other.x, other.y) }) continue
                 occupied += rect
                 p.color = ink.toArgb()
                 canvas.drawRoundRect(rect, 18f, 18f, p)
                 text(title, x, y, 35f, if (node.idea == null) accent else white, 500)
             }
         }
+        canvas.restore()
         p.color = 0x45ffffff
         p.strokeWidth = 2f
         canvas.drawLine(65f, 975f, 1015f, 975f, p)
         p.textAlign = Paint.Align.CENTER
         fun metric(x: Float, value: Int, label: String) {
             text(value.toString(), x, 1115f, if (value < 10000) 112f else 70f, weight = 700)
-            text(label, x, 1180f, 40f, 0xffc8c8c9.toInt(), 500)
+            text(if (value == 1) label.removeSuffix("s") else label, x, 1180f, 40f, 0xffc8c8c9.toInt(), 500)
         }
         metric(212f, ideas, "Ideas")
         metric(540f, count, "Boards")

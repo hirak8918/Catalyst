@@ -1,6 +1,16 @@
 package dev.catalyst.board
 
 import android.os.Bundle
+import android.content.Context
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.core.content.edit
+import kotlinx.coroutines.delay
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -45,6 +55,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
+enum class Capture { Text, Photo, Voice }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,13 +71,20 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CatalystApp(model: BoardViewModel) {
     LifecycleResumeEffect(model) { onPauseOrDispose { model.flush() } }
-    CatalystTheme {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("profile", Context.MODE_PRIVATE) }
+    val systemDark = isSystemInDarkTheme()
+    var dark by remember(systemDark) { mutableStateOf(prefs.getBoolean("dark", systemDark)) }
+    CatalystTheme(dark) {
         Box(Modifier.fillMaxSize()) {
             BoardSurface()
             val updater: UpdateViewModel = viewModel()
             val board = model.board
             if (board != null) {
-                Workspace(model, board, updater)
+                Workspace(model, board, updater, dark) {
+                    dark = !dark
+                    prefs.edit { putBoolean("dark", dark) }
+                }
                 if (model.draft == null && !model.busy && model.error == null) UpdateDialogs(updater)
             }
             model.error?.let { message ->
@@ -81,27 +100,23 @@ fun CatalystApp(model: BoardViewModel) {
 }
 
 @Composable
-private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewModel) {
+private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewModel, dark: Boolean, toggleDark: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Canvas) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     val source = model.source?.let { id -> board.ideas.find { it.id == id } }
     val draft = model.draft
     val covered = draft != null || searching
-    // Decide once at launch so saving a note never interrupts the editing session.
-    val offerStar = rememberSaveable {
-        page == Page.Canvas && !covered && !menu && source == null &&
-            model.boards.any { it.ideas.isNotEmpty() }
-    }
-    if (offerStar) {
-        StarPrompt(blocked = updater.status != null || model.error != null || model.busy)
-    }
+    var capture by rememberSaveable { mutableStateOf(Capture.Text) }
+    var quick by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("profile", Context.MODE_PRIVATE) }
     val activity = LocalActivity.current
-    LaunchedEffect(activity, covered) {
+    LaunchedEffect(activity, covered, dark, quick) {
         activity?.window?.let {
             val bars = WindowCompat.getInsetsController(it, it.decorView)
-            bars.isAppearanceLightStatusBars = !covered
-            bars.isAppearanceLightNavigationBars = !covered
+            bars.isAppearanceLightStatusBars = (!covered || quick) && !dark
+            bars.isAppearanceLightNavigationBars = (!covered || quick) && !dark
         }
     }
     val density = LocalDensity.current.density
@@ -123,7 +138,9 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
             Page.Boards -> BoardsPage(model.boards, model.activeBoardId, Modifier.weight(1f), boardScroll,
                 create = { model.createBoard(it); page = Page.Canvas },
                 open = { model.openBoard(it); page = Page.Canvas })
-            Page.Profile -> ProfilePage(model.boards, updater::check, Modifier.weight(1f), profileScroll) { id, idea ->
+            Page.Profile -> ProfilePage(model.boards, updater::check, Modifier.weight(1f), profileScroll,
+                dark, toggleDark, findIdea = { searching = true },
+                showInvite = model.boards.any { it.links.isNotEmpty() } || prefs.getBoolean("exportedBoard", false)) { id, idea ->
                 model.openBoard(id, idea)
                 page = Page.Canvas
             }
@@ -135,7 +152,7 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
                     model.viewport(it.width / density, it.height / density)
                 }) {
                     if (board.ideas.isEmpty()) {
-                        EmptyBoard()
+                        EmptyBoard(onAdd = { quick = it == Capture.Text; capture = it; model.add() })
                     } else key(model.generation) {
                         InvestigationBoard(
                             board, source?.id, model.action, model::camera, model::move,
@@ -152,7 +169,19 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
                     }
                 }
                 if (source == null) {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.CenterEnd) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            board.ideas.singleOrNull()?.let { only ->
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Hold to move · Pinch to zoom", style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onBackground.copy(.76f))
+                                    LabelButton("Related idea", "relatedIdea", { model.addRelated(only.id) },
+                                        Mark.Connect, !model.busy, MaterialTheme.colorScheme.onBackground,
+                                        MaterialTheme.colorScheme.background)
+                                }
+                            }
+                        }
                         AddIdeaButton(!model.busy, model::add)
                     }
                 }
@@ -170,13 +199,28 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
         val linked = remember(board.ideas, board.links, draft.id) {
             board.ideas.filter { it.id != draft.id && Link.between(it.id, draft.id) in board.links }
         }
-        IdeaEditor(
+        if (quick) QuickThought(draft, model::change, onFinish = {
+            quick = false
+            if (draft.hasContent) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            model.closeEditor()
+        }, onMore = {
+            capture = it
+            quick = false
+        }) else IdeaEditor(
             idea = draft,
             isNew = model.isNew,
             linked = linked,
             clusters = remember(board.ideas) { board.ideas.mapNotNull { it.cluster }.distinct().sorted() },
             onChange = model::change,
-            onClose = closeWithPreview(draft, model::closeEditor),
+            onClose = closeWithPreview(draft) {
+                capture = Capture.Text
+                if (draft.hasContent && model.isNew) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                model.closeEditor()
+            },
+            capture = capture,
+            onCaptureHandled = { capture = Capture.Text },
+            onRelated = { model.addRelated(draft.id) },
+            canConnect = board.ideas.any { it.id != draft.id },
             onDelete = model::delete,
             onConnect = model::startConnecting,
             onRemove = model::removeLink,
@@ -184,9 +228,26 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
         )
     }
     if (searching) {
-        IdeaSearch(board.ideas, onClose = { searching = false }, onPick = {
+        IdeaSearch(model, page == Page.Profile, onClose = { searching = false }, onPick = { hit ->
             searching = false
-            model.locate(it)
+            page = Page.Canvas
+            model.openBoard(hit.boardId, hit.ideaId)
         })
+    }
+    val last = model.lastConnection
+    if (last != null && !covered && !menu && page == Page.Canvas && !model.busy) {
+        val accessibility = LocalAccessibilityManager.current
+        LaunchedEffect(last) {
+            delay(accessibility?.calculateRecommendedTimeoutMillis(5000L, containsText = true, containsControls = true) ?: 5000L)
+            model.clearUndo()
+        }
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(horizontal = 16.dp, vertical = 68.dp),
+            contentAlignment = Alignment.TopCenter) {
+            Snackbar(action = {
+                TextButton(onClick = model::undoConnection, modifier = Modifier.testTag("undoLink")) {
+                    Text("Undo", color = MaterialTheme.colorScheme.inversePrimary)
+                }
+            }) { Text("Ideas connected") }
+        }
     }
 }

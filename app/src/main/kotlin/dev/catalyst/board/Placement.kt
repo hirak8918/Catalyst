@@ -4,14 +4,15 @@ import kotlin.math.abs
 import kotlin.math.min
 
 // Search outwards from the current view in staggered rows, leaving room for pins and shadows.
-internal fun Board.freeSpot(): Pair<Float, Float> {
+internal fun Board.freeSpot(near: Idea? = null): Pair<Float, Float> {
     fun free(x: Float, y: Float) = ideas.none { abs(it.x - x) < 192 && abs(it.y - y) < 175 }
 
-    if (free(camera.x, camera.y)) return camera.x to camera.y
+    if (near == null && free(camera.x, camera.y)) return camera.x to camera.y
     // Keep the first papers grouped around one anchor as overview recenters.
-    val anchor = ideas.first { abs(it.x - camera.x) < 192 && abs(it.y - camera.y) < 175 }
+    val anchor = near ?: ideas.first { abs(it.x - camera.x) < 192 && abs(it.y - camera.y) < 175 }
     val cx = anchor.x
     val cy = anchor.y
+    if (near != null && free(cx + 104, cy + 220)) return cx + 104 to cy + 220
     for ((dx, dy) in listOf(-119 to -222, 116 to -184, -109 to 190, 126 to 222)) {
         if (free(cx + dx, cy + dy)) return cx + dx to cy + dy
     }

@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Catalyst — A visual idea board for Android</title>
-  <meta name="description" content="Capture text, photos, voice notes and links on a visual Android board. A free, open-source Android app that works offline.">
-  <meta name="theme-color" content="#f1f1ef">
+  <meta name="description" content="Pin notes, photos, recordings and links on a canvas. Connect related ideas and search across boards. Free, open source and offline on Android.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f1ef">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161618">
   <meta property="og:title" content="Catalyst — An offline idea board for Android">
   <meta property="og:description" content="Save ideas, photos and voice notes on Android. Group them into clusters and connect them on a zoomable board.">
-  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/catalyst-android.jpg?v=7">
-  <meta property="og:image:alt" content="Catalyst for Android with its profile map, idea board and link previews">
+  <meta property="og:image" content="https://hirak8918.github.io/Catalyst/assets/catalyst-android.jpg?v=8">
+  <meta property="og:image:alt" content="Catalyst for Android with its profile map, idea board and dark mode">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/ttf" href="assets/doto.ttf" crossorigin>
-  <link rel="stylesheet" href="tokens.css?v=3">
+  <link rel="stylesheet" href="tokens.css?v=4">
   <link rel="stylesheet" href="style.css?v=5">
   <script src="site.js?v=3" defer></script>
 </head>
@@ -32,7 +33,7 @@
   <header class="wrap">
     <div class="identity">
       <a href="#top" aria-label="Catalyst home"><img src="assets/fold.svg" width="38" height="35" alt=""></a>
-      <a class="version" href="https://github.com/hirak8918/Catalyst/releases/tag/v1.1.4" aria-label="Release notes for version 1.1.4">v1.1.4</a>
+      <a class="version" href="https://github.com/hirak8918/Catalyst/releases/tag/v1.2.0" aria-label="Release notes for version 1.2.0">v1.2.0</a>
     </div>
     <nav aria-label="Main">
       <a href="#tour">Screenshots</a>
@@ -59,26 +60,44 @@
           <path class="pins" d="M178 223h0 M1234 180h0"/>
         </svg>
         <div class="stage">
-          <a class="shot" data-slot="0" data-name="Board" href="assets/connected.webp?v=1.1.4">
-            <img src="assets/connected.webp?v=1.1.4" alt="Five connected ideas with a photo and an Identity cluster" width="720" height="1600" fetchpriority="high">
+          <a class="shot" data-slot="0" data-name="Board" href="assets/connected.webp?v=1.2.0">
+            <img src="assets/connected.webp?v=1.2.0" alt="Five connected ideas with a photo and an Identity cluster" width="720" height="1600" fetchpriority="high">
           </a>
-          <a class="shot" data-slot="1" data-name="Link previews" href="assets/link-preview.webp?v=1.1.4">
-            <img src="assets/link-preview.webp?v=1.1.4" alt="A link preview with the site title and description" width="720" height="1600">
+          <a class="shot" data-slot="1" data-name="Dark mode" href="assets/dark.webp?v=1.2.0">
+            <img src="assets/dark.webp?v=1.2.0" alt="Connected ideas on the dark canvas" width="720" height="1600">
           </a>
-          <a class="shot" data-slot="2" data-name="Voice notes" href="assets/recording.webp?v=1.1.4">
-            <img src="assets/recording.webp?v=1.1.4" alt="Recording a voice note in the editor" width="720" height="1600">
+          <a class="shot" data-slot="2" data-name="Quick capture" href="assets/empty.webp?v=1.2.0">
+            <img src="assets/empty.webp?v=1.2.0" alt="Start a board with text, a photo or a voice note" width="720" height="1600">
           </a>
-          <a class="shot" data-slot="3" data-name="Editor" href="assets/editor.webp?v=1.1.4">
-            <img src="assets/editor.webp?v=1.1.4" alt="An idea with photo, voice note and cluster controls" width="720" height="1600">
+          <a class="shot" data-slot="3" data-name="First idea" href="assets/quick.webp?v=1.2.0">
+            <img src="assets/quick.webp?v=1.2.0" alt="Writing a thought with the quick editor" width="720" height="1600">
           </a>
-          <a class="shot" data-slot="-3" data-name="Boards" href="assets/boards.webp?v=1.1.4">
-            <img src="assets/boards.webp?v=1.1.4" alt="Switching between named boards" width="720" height="1600">
+          <a class="shot" data-slot="4" data-name="Related ideas" href="assets/related.webp?v=1.2.0">
+            <img src="assets/related.webp?v=1.2.0" alt="Two connected ideas and an option to undo the connection" width="720" height="1600">
           </a>
-          <a class="shot" data-slot="-2" data-name="Export &amp; backup" href="assets/board-menu.webp?v=1.1.4">
-            <img src="assets/board-menu.webp?v=1.1.4" alt="Board menu with cluster navigation, export and backup options" width="720" height="1600">
+          <a class="shot" data-slot="5" data-name="Search" href="assets/search.webp?v=1.2.0">
+            <img src="assets/search.webp?v=1.2.0" alt="A match inside a note found across boards" width="720" height="1600">
           </a>
-          <a class="shot" data-slot="-1" data-name="Profile" href="assets/profile.webp?v=1.1.4">
-            <img src="assets/profile.webp?v=1.1.4" alt="Profile name, interactive idea map and board totals" width="720" height="1600">
+          <a class="shot" data-slot="6" data-name="Link previews" href="assets/link-preview.webp?v=1.2.0">
+            <img src="assets/link-preview.webp?v=1.2.0" alt="A link preview with the site title and description" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-6" data-name="Voice notes" href="assets/recording.webp?v=1.2.0">
+            <img src="assets/recording.webp?v=1.2.0" alt="Recording a voice note in the editor" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-5" data-name="Editor" href="assets/editor.webp?v=1.2.0">
+            <img src="assets/editor.webp?v=1.2.0" alt="An idea with photo, voice note and cluster controls" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-4" data-name="Boards" href="assets/boards.webp?v=1.2.0">
+            <img src="assets/boards.webp?v=1.2.0" alt="Switching between named boards" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-3" data-name="Export &amp; backup" href="assets/board-menu.webp?v=1.2.0">
+            <img src="assets/board-menu.webp?v=1.2.0" alt="Board menu with cluster navigation, export and backup options" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-2" data-name="Share card" href="assets/share-preview.webp?v=1.2.0">
+            <img src="assets/share-preview.webp?v=1.2.0" alt="Preview of the private profile map before sharing a PNG" width="720" height="1600">
+          </a>
+          <a class="shot" data-slot="-1" data-name="Profile" href="assets/profile.webp?v=1.2.0">
+            <img src="assets/profile.webp?v=1.2.0" alt="Profile name, interactive idea map and board totals" width="720" height="1600">
           </a>
         </div>
       </div>
@@ -108,7 +127,15 @@
           <h2 id="faq-title">FAQ</h2>
           <details>
             <summary>What can I pin?</summary>
-            <p>Text, photos, links and voice notes up to 30 minutes long. Connect cards with red lines or group them into named clusters.</p>
+            <p>Text, photos, links and voice notes up to 30 minutes long. Open a card and tap <strong>Add related</strong> to start a connected idea. Use <strong>Connect</strong> to link existing cards.</p>
+          </details>
+          <details>
+            <summary>How do I find an idea?</summary>
+            <p>Tap the magnifying glass and search for a word, link or cluster. Choose <strong>All boards</strong> to look everywhere. Tap a result to jump to the card.</p>
+          </details>
+          <details>
+            <summary>Where is dark mode?</summary>
+            <p>Catalyst follows your phone’s theme until you change <strong>Dark mode</strong> in <strong>Profile</strong>.</p>
           </details>
           <details>
             <summary>Does it work offline?</summary>
@@ -120,7 +147,7 @@
           </details>
           <details>
             <summary>Can I share it as an image?</summary>
-            <p>Choose <strong>Export as PNG</strong> in the board menu. For a card with your map, totals and optional profile name, open <strong>Profile</strong> and tap <strong>Share PNG</strong>. Board names and idea titles stay private.</p>
+            <p>Choose <strong>Export as PNG</strong> in the board menu. For a card with your map, totals and optional profile name, open <strong>Profile</strong> and tap <strong>Share card</strong>. Check the preview, then tap <strong>Share PNG</strong>. Board names and idea titles stay private.</p>
           </details>
         </section>
       </div>

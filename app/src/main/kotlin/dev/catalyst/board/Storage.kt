@@ -46,7 +46,7 @@ data class Idea(
 
 internal val Idea.hasContent get() = title.isNotBlank() || body.isNotBlank() || photo != null || voice != null
 internal val Idea.displayName get() = title.ifBlank {
-    body.take(100).ifBlank { if (photo != null) "Photo" else "Voice note" }
+    body.trimStart().take(100).substringBefore('\n').ifBlank { if (photo != null) "Photo" else "Voice note" }
 }
 
 data class Link(val a: Long, val b: Long) {
@@ -69,17 +69,21 @@ data class Board(
 
 fun searchIdeas(ideas: List<Idea>, query: String): List<Idea> {
     val term = query.trim()
-    return if (term.isEmpty()) ideas else ideas.filter { it.title.contains(term, ignoreCase = true) }
+    return if (term.isEmpty()) ideas else ideas.filter {
+        it.title.contains(term, true) || it.body.contains(term, true) || it.cluster?.contains(term, true) == true
+    }
 }
 
 const val MAX_BOARD_NAME = 60
 internal const val FIRST_BOARD = "My board"
 
 data class MapIdea(
-    val id: Long, val title: String, val color: Int, val cluster: String?, val x: Float, val y: Float,
+    val id: Long, val title: String, val color: Int, val cluster: String?, val x: Float, val y: Float, val updatedAt: Long = 0,
 )
 
-data class BoardSummary(val id: Long, val name: String, val ideas: List<MapIdea>, val links: Set<Link>)
+data class BoardSummary(val id: Long, val name: String, val ideas: List<MapIdea>, val links: Set<Link>) {
+    val updatedAt: Long get() = ideas.maxOfOrNull { it.updatedAt } ?: 0
+}
 
 internal data class WorkspaceData(val activeId: Long, val board: Board, val summaries: List<BoardSummary>)
 
@@ -132,7 +136,7 @@ internal interface BoardDao {
     @Query("SELECT a,b FROM board_links WHERE boardId = :boardId")
     suspend fun links(boardId: Long): List<Link>
 
-    @Query("SELECT boardId, id, title, color, cluster, x, y FROM board_ideas WHERE boardId != :active ORDER BY boardId, createdAt, id")
+    @Query("SELECT boardId, id, CASE WHEN trim(title) = '' THEN substr(body, 1, 72) ELSE title END AS title, color, cluster, x, y, updatedAt FROM board_ideas WHERE boardId != :active ORDER BY boardId, createdAt, id")
     suspend fun mapIdeas(active: Long): List<SummaryIdea>
 
     @Query("SELECT * FROM board_links WHERE boardId != :active")
@@ -211,6 +215,8 @@ class BoardStore(context: Context, name: String = "catalyst.db") : Closeable {
     private suspend fun read(row: SavedBoard?): Board = if (row == null) Board() else
         Board(dao.ideas(row.id), dao.links(row.id).toSet(), row.camera)
 
+    internal suspend fun otherIdeas(boardId: Long): List<Idea> = dao.ideas(boardId)
+
     suspend fun load(): Board = db.withTransaction { read(dao.active()) }
 
     internal suspend fun workspace(id: Long? = null, create: String? = null): WorkspaceData = db.withTransaction {
@@ -253,7 +259,11 @@ class BoardStore(context: Context, name: String = "catalyst.db") : Closeable {
         dao.save(SavedIdea(boardId, idea))
     }
 
-    suspend fun save(idea: Idea) = mutate { save(it, idea) }
+    suspend fun save(idea: Idea, relatedTo: Long? = null) = mutate { id ->
+        save(id, idea)
+        // An idea and its initial thread must survive an interrupted save together.
+        if (relatedTo != null) dao.connect(SavedLink(id, Link.between(relatedTo, idea.id)))
+    }
 
     suspend fun move(id: Long, x: Float, y: Float, updatedAt: Long) = mutate {
         require(x.isFinite() && y.isFinite())
