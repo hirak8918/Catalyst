@@ -42,6 +42,8 @@ class IdeaJourneyTest {
     private val reader = BoardStore(context, name)
     private val preferences = context.getSharedPreferences("profile", Context.MODE_PRIVATE)
     private val seenBefore = preferences.getBoolean("starPromptSeen", false)
+    private val daysBefore = preferences.getInt("starDaysLeft", 0)
+    private val lastDayBefore = preferences.getLong("starLastDay", 0)
     private val opened = mutableListOf<String>()
     private val browser = object : UriHandler {
         override fun openUri(uri: String) { opened.add(uri) }
@@ -50,11 +52,24 @@ class IdeaJourneyTest {
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
         override fun before() {
-            preferences.edit { putBoolean("starPromptSeen", true) }
+            preferences.edit {
+                putBoolean("starPromptSeen", true)
+                remove("starDaysLeft")
+                remove("starLastDay")
+            }
         }
 
         override fun after() {
-            preferences.edit { putBoolean("starPromptSeen", seenBefore) }
+            preferences.edit {
+                putBoolean("starPromptSeen", seenBefore)
+                if (daysBefore > 0) {
+                    putInt("starDaysLeft", daysBefore)
+                    putLong("starLastDay", lastDayBefore)
+                } else {
+                    remove("starDaysLeft")
+                    remove("starLastDay")
+                }
+            }
             reader.close()
             context.deleteDatabase(name)
         }
@@ -90,7 +105,7 @@ class IdeaJourneyTest {
         start()
         compose.onNodeWithText("Enjoying Catalyst?").assertDoesNotExist()
         click("tabProfile")
-        scrollTo("starInvite")
+        node("starInvite").assertIsDisplayed()
         compose.onNodeWithText("Enjoying Catalyst?").assertIsDisplayed()
         assertTrue(opened.isEmpty())
         compose.onNodeWithText("Open GitHub").performClick()
@@ -113,7 +128,22 @@ class IdeaJourneyTest {
     }
 
     @Test
-    fun inlineInvitationWaitsForMilestoneAndDecliningPersists() {
+    fun deferredInvitationReturnsOnCanvasWithoutReopeningProfile() {
+        preferences.edit {
+            remove("starPromptSeen")
+            putInt("starDaysLeft", 1)
+            putLong("starLastDay", java.time.LocalDate.now().toEpochDay() - 1)
+        }
+        start()
+        node("starInvite").assertIsDisplayed()
+        click("starLater")
+        node("starInvite").assertDoesNotExist()
+        click("tabProfile")
+        node("starInvite").assertDoesNotExist()
+    }
+
+    @Test
+    fun invitationWaitsForMilestoneAndDecliningPersists() {
         preferences.edit { remove("starPromptSeen") }
         val session = mutableStateOf(0)
         val blocked = mutableStateOf(true)
@@ -131,6 +161,31 @@ class IdeaJourneyTest {
         compose.runOnIdle { session.value++ }
         invite.assertDoesNotExist()
         assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun laterWaitsForThreeDistinctDaysOfUseAndRespectsBlockingDialogs() {
+        preferences.edit { remove("starPromptSeen") }
+        val blocked = mutableStateOf(false)
+        compose.setContent { StarPrompt(blocked.value) }
+        click("starLater")
+        node("starInvite").assertDoesNotExist()
+        val day = preferences.getLong("starLastDay", 0)
+        assertTrue(day > 0)
+        compose.runOnIdle {
+            for (offset in listOf(0L, 0L, 1L, 1L, 9L)) recordStarUsage(preferences, day + offset)
+        }
+        node("starInvite").assertDoesNotExist()
+        compose.runOnIdle { blocked.value = true }
+        compose.runOnIdle { recordStarUsage(preferences, day + 10) }
+        node("starInvite").assertDoesNotExist()
+        compose.runOnIdle { blocked.value = false }
+        node("starInvite").assertIsDisplayed()
+        click("starLater")
+        compose.runOnIdle { for (offset in 1L..3L) recordStarUsage(preferences, day + offset) }
+        node("starInvite").assertIsDisplayed()
+        compose.onNodeWithText("No thanks").performClick()
+        node("starInvite").assertDoesNotExist()
     }
 
     // Read through a second connection to distinguish autosave from local editor state.
@@ -186,15 +241,18 @@ class IdeaJourneyTest {
         click("tabProfile")
         node("profileMap").assertContentDescriptionContains("Ideas 1, boards 1, links 0", substring = true)
         val original = context.getSharedPreferences("profile", Context.MODE_PRIVATE).getString("name", "").orEmpty()
-        click("editProfileName")
+        node("editProfileName").assertIsDisplayed().performClick()
         node("profileName").performTextReplacement("Alex")
         click("saveProfileName")
         click("tabBoards")
         click("tabProfile")
         node("profileMap").assertContentDescriptionEquals("Alex. Catalyst. Ideas 1, boards 1, links 0")
-        click("editProfileName")
+        click("shareProfile")
+        click("editShareName")
         node("profileName").performTextReplacement(original)
         click("saveProfileName")
+        awaitTag("sharePreview")
+        compose.onNodeWithText("Cancel").performClick()
         node("shareProfile").assertIsDisplayed()
         click("tabBoards")
         click("createBoard")
@@ -203,6 +261,38 @@ class IdeaJourneyTest {
         compose.onNodeWithText("Cancel").performClick()
         click("board1")
         node("idea1").assertIsDisplayed()
+    }
+
+    @Test
+    fun editorCanChooseANewOrExistingBoardWithoutDuplicatingADraft() {
+        start()
+        click("add")
+        node("chooseBoard").performScrollTo().performClick()
+        node("newBoardName").performTextInput("Scripts")
+        click("assignBoard")
+        compose.waitUntil(8000) { runBlocking { reader.workspace().summaries.singleOrNull()?.name == "Scripts" } }
+        awaitTag("body")
+        node("body").performTextInput("A late train")
+        click("save")
+        persisted { it.ideas.size == 1 }
+        click("tabBoards")
+        click("createBoard")
+        node("boardName").performTextInput("Sound")
+        click("confirmCreate")
+        awaitTag("add")
+        click("add")
+        node("body").performTextInput("Radio")
+        persisted { it.ideas.singleOrNull()?.body == "Radio" }
+        node("chooseBoard").performScrollTo().performClick()
+        click("pickBoard1")
+        click("assignBoard")
+        persisted { it.ideas.size == 2 }
+        awaitTag("save")
+        click("save")
+        runBlocking {
+            assertEquals(setOf("A late train", "Radio"), reader.load().ideas.map { it.body }.toSet())
+            assertTrue(reader.otherIdeas(2).isEmpty())
+        }
     }
 
     @Test
@@ -227,7 +317,7 @@ class IdeaJourneyTest {
         compose.onNodeWithText("Film").performClick()
         click("idea2")
         node("cluster").performScrollTo().performClick()
-        compose.onNodeWithText("Remove from cluster").performClick()
+        compose.onNodeWithText("Remove from group").performClick()
         click("save")
         persisted { it.ideas.last().cluster == null }
     }

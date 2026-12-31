@@ -206,6 +206,42 @@ class BoardViewModel(
         createDraft(parent)
     }
 
+    // Existing cards and linked drafts belong to their graph. Adding one elsewhere
+    // creates a distinct card, while a new unlinked idea has only one destination.
+    internal val copyToBoard: Boolean
+        get() {
+            val note = draft ?: return false
+            return !isNew || (note.hasContent && (relatedTo != null ||
+                board?.links?.any { it.a == note.id || it.b == note.id } == true))
+        }
+
+    internal val canChooseBoard: Boolean
+        get() {
+            val note = draft ?: return false
+            return note.hasContent || (isNew && board?.ideas?.none { it.id == note.id } == true)
+        }
+
+    internal fun chooseBoard(target: Long?, create: String?) {
+        val note = draft ?: return
+        if (busy || switching || !canChooseBoard) return
+        if ((target == null) == (create == null)) return
+        if (target != null && (target == activeBoardId || directory.none { it.id == target })) return
+        if (create != null && (create.isBlank() || create.length > MAX_BOARD_NAME ||
+                create != create.trim() || directory.any { it.name.equals(create, true) })) return
+        val copy = copyToBoard
+        flush()
+        val moveFrom = if (!copy && note.hasContent) activeBoardId else null
+        val saved = draft ?: return
+        edit(null)
+        switching = true
+        enqueue {
+            val (workspace, selected) = store.assignBoard(saved, target, create, moveFrom)
+            showWorkspace(workspace)
+            edit(selected, creating = true)
+            switching = false
+        }
+    }
+
     private fun createDraft(parent: Idea?) {
         val current = board ?: return
         if (busy || switching || draft != null || source != null) return

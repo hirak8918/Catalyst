@@ -73,6 +73,10 @@ fun CatalystApp(model: BoardViewModel) {
     LifecycleResumeEffect(model) { onPauseOrDispose { model.flush() } }
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("profile", Context.MODE_PRIVATE) }
+    LifecycleResumeEffect(prefs) {
+        recordStarUsage(prefs)
+        onPauseOrDispose {}
+    }
     val systemDark = isSystemInDarkTheme()
     var dark by remember(systemDark) { mutableStateOf(prefs.getBoolean("dark", systemDark)) }
     CatalystTheme(dark) {
@@ -140,6 +144,7 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
                 open = { model.openBoard(it); page = Page.Canvas })
             Page.Profile -> ProfilePage(model.boards, updater::check, Modifier.weight(1f), profileScroll,
                 dark, toggleDark, findIdea = { searching = true },
+                inviteBlocked = covered || model.busy || model.error != null || updater.status != null,
                 showInvite = model.boards.any { it.links.isNotEmpty() } || prefs.getBoolean("exportedBoard", false)) { id, idea ->
                 model.openBoard(id, idea)
                 page = Page.Canvas
@@ -209,6 +214,11 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
         }) else IdeaEditor(
             idea = draft,
             isNew = model.isNew,
+            boards = model.boards,
+            activeBoardId = model.activeBoardId,
+            copyToBoard = model.copyToBoard,
+            canChooseBoard = model.canChooseBoard,
+            onChooseBoard = model::chooseBoard,
             linked = linked,
             clusters = remember(board.ideas) { board.ideas.mapNotNull { it.cluster }.distinct().sorted() },
             onChange = model::change,
@@ -233,6 +243,12 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
             page = Page.Canvas
             model.openBoard(hit.boardId, hit.ideaId)
         })
+    }
+    // A deferred invitation can return on the canvas, even without another Profile visit.
+    if (page == Page.Canvas) {
+        StarPrompt(reminderOnly = true, blocked = covered || menu || source != null ||
+            model.switching || model.busy || model.error != null || model.fileMessage != null ||
+            model.lastConnection != null || updater.status != null)
     }
     val last = model.lastConnection
     if (last != null && !covered && !menu && page == Page.Canvas && !model.busy) {

@@ -46,7 +46,7 @@ internal fun BoardMenu(model: BoardViewModel, board: Board, visible: Boolean, cl
                     Text("$ideas  /  $links", color = MaterialTheme.colorScheme.onSurface.copy(.7f))
                     val groups = board.ideas.mapNotNull { it.cluster }.distinct().sorted()
                     if (groups.isNotEmpty()) {
-                        Text("Zoom to cluster", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
+                        Text("Zoom to group", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
                         groups.forEach { name ->
                             TextButton({ close(); model.focusCluster(name) }) { Text(name) }
                         }

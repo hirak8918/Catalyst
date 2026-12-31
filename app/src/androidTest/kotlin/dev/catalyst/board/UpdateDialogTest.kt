@@ -52,6 +52,20 @@ class UpdateDialogTest {
     }
 
     @Test
+    fun failedTransfersRetryTheSelectedReleaseDirectly() {
+        val release = checkNotNull(parseRelease(fixture(), "1.1.2", debug = false))
+        var selected: UpdateRelease? = null
+        compose.setContent {
+            CatalystTheme {
+                UpdatePrompt(UpdateStatus.Failure("Interrupted", release), { selected = it },
+                    { error("Unexpected metadata request") }, {})
+            }
+        }
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(release, selected)
+    }
+
+    @Test
     fun ignoresDraftAndPreviewBuildsAndRejectsUntrustedUrls() {
         assertNull(parseRelease(fixture().put("draft", true), "1.1.2", false))
         assertNull(parseRelease(fixture().put("prerelease", true), "1.1.2", false))

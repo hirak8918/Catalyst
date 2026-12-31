@@ -13,8 +13,8 @@ android {
     applicationId = "dev.catalyst.board"
     minSdk = 26
     targetSdk = 37
-    versionCode = 8
-    versionName = "1.2.0"
+    versionCode = 9
+    versionName = "1.2.1"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -23,8 +23,9 @@ android {
       applicationIdSuffix = ".debug"
     }
     release {
-      isMinifyEnabled = false
-      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
     }
   }
   compileOptions {

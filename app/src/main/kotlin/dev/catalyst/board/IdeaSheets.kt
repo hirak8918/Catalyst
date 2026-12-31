@@ -79,11 +79,16 @@ private val headingStyle = TextStyle(
 )
 
 @Composable
-fun IdeaEditor(
+internal fun IdeaEditor(
     idea: Idea,
     isNew: Boolean,
     linked: List<Idea>,
     clusters: List<String>,
+    boards: List<BoardSummary>,
+    activeBoardId: Long,
+    copyToBoard: Boolean,
+    canChooseBoard: Boolean,
+    onChooseBoard: (Long?, String?) -> Unit,
     onChange: (Idea) -> Unit,
     onClose: () -> Unit,
     onDelete: () -> Unit,
@@ -134,8 +139,9 @@ fun IdeaEditor(
                         }
                     }
                     MediaEditor(idea, capture, onCaptureHandled, onChange)
+                    IdeaBoardPicker(boards, activeBoardId, copyToBoard, canChooseBoard, onChooseBoard)
+                    if (canSave) ClusterPicker(idea.cluster, clusters) { onChange(idea.copy(cluster = it)) }
                     remember(idea.title, idea.body) { idea.webLink() }?.let { LinkPreview(it) }
-                    ClusterPicker(idea.cluster, clusters) { onChange(idea.copy(cluster = it)) }
                     if (!canSave && !isNew) {
                         Text(
                             "Add text or media. Going back keeps the last saved version.",

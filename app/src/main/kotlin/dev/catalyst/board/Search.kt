@@ -37,7 +37,7 @@ internal fun searchBoard(id: Long, name: String, ideas: List<Idea>, query: Strin
             if (boundary != null) start = boundary
             else if (idea.body[start].isLowSurrogate()) start++
         }
-        val detail = if (offset < 0 && idea.cluster?.contains(term, true) == true) "Cluster · " + idea.cluster
+        val detail = if (offset < 0 && idea.cluster?.contains(term, true) == true) "Group · " + idea.cluster
             else (if (start > 0) "…" else "") +
                 idea.body.substring(start, minOf(start + 165, idea.body.length)).replace('\n', ' ').trim()
         SearchHit(id, name, idea.id, idea.displayName, detail.takeUnless { it == idea.displayName }.orEmpty())
@@ -87,13 +87,13 @@ internal fun IdeaSearch(model: BoardViewModel, allInitially: Boolean, onClose: (
             val style = TextStyle(color = ink, fontFamily = catalystFont, fontSize = 17.sp)
             BasicTextField(query, { query = it.take(MAX_TITLE) },
                 modifier = Modifier.weight(1f).testTag("query").focusRequester(focus)
-                    .semantics { contentDescription = "Search ideas, links and clusters" },
+                    .semantics { contentDescription = "Search ideas, links and groups" },
                 textStyle = style, singleLine = true, cursorBrush = SolidColor(red),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                 decorationBox = { field ->
                     Box(Modifier.heightIn(min = 54.dp), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) Text("Text, links or clusters", style = style, color = ink.copy(.65f))
+                        if (query.isEmpty()) Text("Text, links or groups", style = style, color = ink.copy(.65f))
                         field()
                     }
                 })

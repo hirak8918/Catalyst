@@ -25,6 +25,44 @@ class BoardSwitchTest {
     }).around(ui)
 
     @Test
+    fun copyingLinkedIdeasPreservesTheGraphAndClearedDraftCannotTransfer() {
+        lateinit var model: BoardViewModel
+        ui.setContent {
+            model = viewModel { BoardViewModel(BoardStore(context, name), createSavedStateHandle()) }
+        }
+        ui.waitUntil(10_000) { model.board != null }
+        ui.runOnIdle {
+            model.add()
+            model.change(model.draft!!.copy(body = "Location"))
+            model.closeEditor()
+            model.addRelated(1)
+            model.change(model.draft!!.copy(title = "Station", cluster = "Film"))
+            assertTrue(model.copyToBoard)
+            model.chooseBoard(null, "Scenes")
+        }
+        ui.waitUntil(10_000) { !model.switching }
+        ui.runOnIdle {
+            assertEquals("Scenes", model.activeBoardName)
+            assertEquals("Station", model.draft!!.title)
+            assertEquals("Film", model.draft!!.cluster)
+            assertTrue(model.board!!.links.isEmpty())
+            assertEquals(setOf(Link(1, 2)), model.boards.first().links)
+            model.change(model.draft!!.copy(title = ""))
+            assertTrue(!model.canChooseBoard)
+            model.chooseBoard(1, null)
+            assertTrue(!model.switching)
+            model.closeEditor()
+            model.openBoard(1)
+        }
+        ui.waitUntil(10_000) { !model.switching }
+        ui.runOnIdle {
+            assertEquals(2, model.board!!.ideas.size)
+            assertEquals(setOf(Link(1, 2)), model.board!!.links)
+            assertTrue(model.boards.last().ideas.isEmpty())
+        }
+    }
+
+    @Test
     fun immediateSwitchFlushesDraftAndCameraBeforeReusingIdeaId() {
         lateinit var model: BoardViewModel
         ui.setContent {

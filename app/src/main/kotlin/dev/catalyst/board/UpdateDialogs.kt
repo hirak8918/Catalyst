@@ -35,20 +35,23 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 
 private val day = TimeUnit.DAYS.toMillis(1)
+private const val scanNotice = "Android may run a Google Play Protect scan before you confirm installation."
 
 internal sealed interface UpdateStatus {
     data object Checking : UpdateStatus
     data object Current : UpdateStatus
     data class Available(val release: UpdateRelease) : UpdateStatus
-    data class Downloading(val percent: Int) : UpdateStatus
-    data class Ready(val file: File, val autoOpen: Boolean) : UpdateStatus
-    data class Failure(val message: String) : UpdateStatus
+    data class Downloading(val percent: Int, val size: Long) : UpdateStatus
+    data class Ready(val file: File, val release: UpdateRelease, val autoOpen: Boolean) : UpdateStatus
+    data class Failure(val message: String, val release: UpdateRelease? = null) : UpdateStatus
 }
 
 class UpdateViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -73,17 +76,20 @@ class UpdateViewModel(private val app: Application) : AndroidViewModel(app) {
             prefs.edit { putLong("checked", System.currentTimeMillis()) }
             try {
                 val release = withContext(Dispatchers.IO) {
-                    val now = System.currentTimeMillis()
+                    val latest = latestRelease(app)
+                    currentCoroutineContext().ensureActive()
                     File(app.cacheDir, "updates").listFiles()?.forEach { file ->
-                        if (now - file.lastModified() >= day) file.delete()
+                        if (file.name.startsWith("Catalyst-") && file.extension == "apk" &&
+                            file.name != "Catalyst-${latest?.digest}.apk") file.delete()
                     }
-                    latestRelease(app)
+                    latest
                 }
                 if (release != null) status = UpdateStatus.Available(release)
                 else if (status == UpdateStatus.Checking) status = UpdateStatus.Current
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
                 // Opening an offline board must never surface a connection error.
                 if (status == UpdateStatus.Checking) status = UpdateStatus.Failure("Couldn’t check GitHub for updates.")
             }
@@ -91,19 +97,32 @@ class UpdateViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     internal fun download(release: UpdateRelease) {
+        if (task?.isActive == true) return
         task = viewModelScope.launch {
-            status = UpdateStatus.Downloading(0)
+            status = UpdateStatus.Downloading(0, release.size)
             try {
                 val file = withContext(Dispatchers.IO) {
+                    var nextUpdate = System.nanoTime()
                     downloadUpdate(app, release) { percent ->
-                        withContext(Dispatchers.Main.immediate) { status = UpdateStatus.Downloading(percent) }
+                        // A busy UI should never stall the APK transfer.
+                        val now = System.nanoTime()
+                        if (percent == 100 || now - nextUpdate >= 0) {
+                            nextUpdate = now + TimeUnit.MILLISECONDS.toNanos(100)
+                            launch(Dispatchers.Main.immediate) {
+                                val current = status as? UpdateStatus.Downloading
+                                if (current != null && percent > current.percent) {
+                                    status = UpdateStatus.Downloading(percent, release.size)
+                                }
+                            }
+                        }
                     }
                 }
-                status = UpdateStatus.Ready(file, autoOpen = true)
+                status = UpdateStatus.Ready(file, release, autoOpen = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                status = UpdateStatus.Failure("Couldn’t download or verify this update. Nothing was installed.")
+                currentCoroutineContext().ensureActive()
+                status = UpdateStatus.Failure("Couldn’t download or verify this update. Nothing was installed.", release)
             }
         }
     }
@@ -113,7 +132,8 @@ class UpdateViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     internal fun installFailed() {
-        status = UpdateStatus.Failure("Couldn’t open the Android installer. Check your install permission and try again.")
+        val ready = status as? UpdateStatus.Ready ?: return
+        status = UpdateStatus.Failure("Couldn’t open the Android installer. Check your install permission and try again.", ready.release)
     }
 
     internal fun dismiss() {
@@ -160,12 +180,19 @@ internal fun UpdatePrompt(
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val size = "%.1f".format(release.size / 1_000_000.0)
                         Text("Catalyst ${release.version} · $size MB", fontWeight = FontWeight.SemiBold)
+                        Text(scanNotice)
                         if (release.notes.isNotBlank()) Text(release.notes)
                     }
                 }
                 is UpdateStatus.Downloading -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${status.percent}%")
-                    LinearProgressIndicator(progress = { status.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    when (status.percent) {
+                        0 -> Text("Preparing update…")
+                        100 -> Text("Checking the APK and signing certificate…")
+                        else -> Text("${status.percent}% of ${"%.1f".format(status.size / 1_000_000.0)} MB")
+                    }
+                    if (status.percent in 1..99) {
+                        LinearProgressIndicator(progress = { status.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    } else LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 is UpdateStatus.Failure -> Text(status.message)
                 else -> Unit
@@ -176,7 +203,9 @@ internal fun UpdatePrompt(
                 is UpdateStatus.Available -> TextButton({ download(status.release) }, Modifier.testTag("updateNow")) {
                     Text("Update now")
                 }
-                is UpdateStatus.Failure -> TextButton(retry) { Text("Try again") }
+                is UpdateStatus.Failure -> TextButton({
+                    if (status.release != null) download(status.release) else retry()
+                }) { Text("Try again") }
                 UpdateStatus.Current -> TextButton(dismiss) { Text("OK") }
                 else -> Unit
             }
@@ -224,7 +253,7 @@ private fun InstallUpdate(model: UpdateViewModel, ready: UpdateStatus.Ready) {
         onDismissRequest = model::dismiss,
         title = { Text("Update ready", fontWeight = FontWeight.SemiBold) },
         text = {
-            Text(if (allowed) "Android will ask you to confirm the update."
+            Text(if (allowed) scanNotice
                 else "Allow installs from Catalyst in Android settings, then return here to finish the update.")
         },
         confirmButton = {

@@ -5,14 +5,18 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -87,7 +91,7 @@ internal fun latestRelease(context: Context): UpdateRelease? {
 
 // The GitHub digest checks the transfer. Only the installed app's signer is trusted for updates.
 internal suspend fun copyVerified(
-    input: InputStream, output: OutputStream, release: UpdateRelease, progress: suspend (Int) -> Unit,
+    input: InputStream, output: OutputStream?, release: UpdateRelease, progress: suspend (Int) -> Unit,
 ) {
     val hash = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(32 * 1024)
@@ -100,7 +104,7 @@ internal suspend fun copyVerified(
         received += length
         check(received <= release.size)
         hash.update(buffer, 0, length)
-        output.write(buffer, 0, length)
+        output?.write(buffer, 0, length)
         val percent = (100 * received / release.size).toInt()
         if (percent > last) {
             last = percent
@@ -127,25 +131,59 @@ internal fun validUpgrade(installed: PackageInfo, candidate: PackageInfo, versio
         !trusted.isNullOrEmpty() && candidate.signers() == trusted
 }
 
+// Keep incomplete downloads separate. Recheck the bytes and installed signer before every reuse.
+internal suspend fun verifiedUpdate(
+    directory: File, release: UpdateRelease, progress: suspend (Int) -> Unit,
+    validate: (File) -> Boolean, fetch: () -> InputStream,
+): File {
+    require(release.digest.matches(Regex("[0-9a-f]{64}")))
+    val cached = File(directory, "Catalyst-${release.digest}.apk")
+    if (cached.isFile && cached.length() == release.size) {
+        val intact = try {
+            cached.inputStream().use { copyVerified(it, null, release) {} }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IllegalStateException) {
+            false
+        } catch (_: IOException) {
+            false
+        }
+        if (intact) {
+            progress(100)
+            check(validate(cached))
+            currentCoroutineContext().ensureActive()
+            return cached
+        }
+    }
+    val file = File.createTempFile("Catalyst-part-", ".apk", directory)
+    try {
+        fetch().use { input ->
+            file.outputStream().use { output -> copyVerified(input, output, release, progress) }
+        }
+        check(validate(file))
+        currentCoroutineContext().ensureActive()
+        Files.move(file.toPath(), cached.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        return cached
+    } finally {
+        file.delete()
+    }
+}
+
 @Suppress("DEPRECATION")
 internal suspend fun downloadUpdate(context: Context, release: UpdateRelease, progress: suspend (Int) -> Unit): File {
     val directory = File(context.cacheDir, "updates").apply { mkdirs() }
-    val file = File.createTempFile("Catalyst-", ".apk", directory)
-    try {
-        val request = Request.Builder().url(release.url).build()
-        updateClient.newCall(request).execute().use { response ->
-            check(response.isSuccessful)
-            val body = checkNotNull(response.body)
-            file.outputStream().use { output ->
-                copyVerified(body.byteStream(), output, release, progress)
-            }
-        }
+    return verifiedUpdate(directory, release, progress, validate = { file ->
         val apk = checkNotNull(context.packageManager.getPackageArchiveInfo(file.path, signingFlags()))
-        check(validUpgrade(installedPackage(context), apk, release.version))
-        currentCoroutineContext().ensureActive()
-        return file
-    } catch (error: Exception) {
-        file.delete()
-        throw error
+        validUpgrade(installedPackage(context), apk, release.version)
+    }) {
+        val request = Request.Builder().url(release.url).build()
+        val response = updateClient.newCall(request).execute()
+        if (!response.isSuccessful) {
+            response.close()
+            error("Download failed (${response.code})")
+        }
+        // Closing the stream in verifiedUpdate also closes the response body.
+        checkNotNull(response.body).byteStream()
     }
 }

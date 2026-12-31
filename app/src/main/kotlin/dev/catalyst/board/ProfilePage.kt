@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -54,7 +56,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ProfilePage(boards: List<BoardSummary>, checkUpdates: () -> Unit, modifier: Modifier,
                          scroll: LazyListState, dark: Boolean, toggleDark: () -> Unit,
-                         findIdea: () -> Unit, showInvite: Boolean, open: (Long, Long?) -> Unit) {
+                         findIdea: () -> Unit, inviteBlocked: Boolean, showInvite: Boolean,
+                         open: (Long, Long?) -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("profile", Context.MODE_PRIVATE) }
     var name by remember(prefs) { mutableStateOf(prefs.getString("name", "").orEmpty()) }
@@ -78,7 +81,8 @@ internal fun ProfilePage(boards: List<BoardSummary>, checkUpdates: () -> Unit, m
     }
     val card = remember(boards, context) { ProfileCard(context, boards) }
     var preview by rememberSaveable { mutableStateOf(false) }
-    if (preview) SharePreview(boards, name) { preview = false }
+    if (preview && !editing) SharePreview(boards, name, edit = { editing = true }) { preview = false }
+    StarPrompt(blocked = !showInvite || inviteBlocked || editing || preview)
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
     val colors = MaterialTheme.colorScheme
     val recent = remember(boards) { boards.sortedByDescending { it.updatedAt }.take(3) }
@@ -89,25 +93,29 @@ internal fun ProfilePage(boards: List<BoardSummary>, checkUpdates: () -> Unit, m
                 LabelButton("Share card", "shareProfile", { preview = true }, Mark.Share,
                     color = colors.onSurface, foreground = colors.surface)
             }
-            InteractiveMap(card, name, open)
+            Row(Modifier.fillMaxWidth().testTag("editProfileName").paper(colors.surface)
+                .action({ editing = true }).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+                    Symbol(if (name.isBlank()) Mark.Plus else Mark.Edit, colors.onPrimary, 22.dp)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(if (name.isBlank()) "Add name" else "Edit name", color = colors.onSurface,
+                        fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(if (name.isBlank()) "Show your name on shared cards" else name,
+                        color = colors.onSurface.copy(.75f), fontSize = 14.sp, lineHeight = 18.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Symbol(Mark.Next, colors.onSurface, 18.dp)
+            }
         }
+        item { InteractiveMap(card, name, open) }
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.weight(1f).paper(colors.surface).testTag("findIdea").action(findIdea)
-                    .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Symbol(Mark.Search, colors.primary, 20.dp)
-                    Text("Find an idea", color = colors.onSurface, fontWeight = FontWeight.SemiBold)
-                }
-                Row(Modifier.weight(1f).testTag("editProfileName").action({ editing = true })
-                    .heightIn(min = 48.dp).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Symbol(Mark.Edit, colors.primary, 18.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (name.isBlank()) "Add name" else "Edit name",
-                        color = colors.onBackground, fontWeight = FontWeight.SemiBold)
-                }
+            Row(Modifier.fillMaxWidth().paper(colors.surface).testTag("findIdea").action(findIdea)
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Symbol(Mark.Search, colors.primary, 20.dp)
+                Text("Find an idea", color = colors.onSurface, fontWeight = FontWeight.SemiBold)
             }
         }
         if (recent.isNotEmpty()) {
@@ -146,7 +154,7 @@ internal fun ProfilePage(boards: List<BoardSummary>, checkUpdates: () -> Unit, m
                 Text("v$version", color = colors.onSurface.copy(.75f), fontSize = 14.sp)
             }
         }
-        item { StarPrompt(blocked = !showInvite) }
+        item { RepositoryLink() }
     }
 }
 
@@ -196,7 +204,7 @@ private fun InteractiveMap(card: ProfileCard, name: String, open: (Long, Long?) 
 }
 
 @Composable
-private fun SharePreview(boards: List<BoardSummary>, name: String, close: () -> Unit) {
+private fun SharePreview(boards: List<BoardSummary>, name: String, edit: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
     var preview by remember { mutableStateOf<Pair<Uri, ImageBitmap>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -216,12 +224,18 @@ private fun SharePreview(boards: List<BoardSummary>, name: String, close: () -> 
     AlertDialog(onDismissRequest = close, title = { Text("Share card") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(edit, Modifier.testTag("editShareName")) {
+                    Symbol(if (name.isBlank()) Mark.Plus else Mark.Edit, size = 18.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (name.isBlank()) "Add name" else "Edit name")
+                }
                 val bitmap = preview?.second
                 if (bitmap != null) Image(bitmap, "Shared profile card", Modifier.fillMaxWidth()
                     .aspectRatio(CARD_W.toFloat() / CARD_H).testTag("sharePreview"))
                 else if (!failed) Text("Preparing card…")
                 if (failed) Text("Couldn’t share the card. Try again.", color = MaterialTheme.colorScheme.error)
-                Text("Only your display name, map and totals are shared. Board names and idea titles stay private.")
+                Text(if (name.isBlank()) "Only your map and totals are shared. Board names and idea titles stay private."
+                    else "Only your display name, map and totals are shared. Board names and idea titles stay private.")
             }
         },
         confirmButton = {

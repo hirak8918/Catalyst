@@ -29,8 +29,8 @@ internal fun ClusterPicker(current: String?, names: List<String>, choose: (Strin
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("cluster")
         .action({ input = ""; editing = true }), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Symbol(Mark.Cluster, cream, 20.dp)
-        Text(current ?: "Add to cluster", color = cream, modifier = Modifier.weight(1f),
+        Symbol(Mark.Fit, cream.copy(.75f), 20.dp)
+        Text(current?.let { "Group · $it" } ?: "Group on this board", color = cream.copy(.8f), modifier = Modifier.weight(1f),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         Symbol(Mark.Next, cream, 18.dp)
     }
@@ -41,20 +41,20 @@ internal fun ClusterPicker(current: String?, names: List<String>, choose: (Strin
     }
     AlertDialog(
         onDismissRequest = { editing = false },
-        title = { Text("Cluster") },
+        title = { Text("Group on this board") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Group related ideas in a named area on your board.")
                 OutlinedTextField(input, { if (it.length <= MAX_CLUSTER) input = it },
                     Modifier.padding(vertical = 12.dp).testTag("clusterName"),
-                    singleLine = true, label = { Text("New cluster name") })
+                    singleLine = true, label = { Text("New group name") })
                 names.forEach { name ->
                     TextButton({ select(name) }, Modifier.fillMaxWidth()) {
                         Text(name, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
                         if (current == name) Symbol(Mark.Check, MaterialTheme.colorScheme.primary)
                     }
                 }
-                if (current != null) TextButton({ select(null) }) { Text("Remove from cluster") }
+                if (current != null) TextButton({ select(null) }) { Text("Remove from group") }
             }
         },
         confirmButton = {

@@ -255,7 +255,7 @@ internal fun Modifier.paperSemantics(
 ) = clearAndSetSemantics {
     testTag = "idea${idea.id}"
     role = Role.Button
-    contentDescription = idea.displayName + (idea.cluster?.let { ", cluster $it" } ?: "")
+    contentDescription = idea.displayName + (idea.cluster?.let { ", group $it" } ?: "")
     if (connecting) selected = highlighted
     onClick(label = if (connecting) "Connect idea" else "Edit idea") {
         onTap(idea.id)

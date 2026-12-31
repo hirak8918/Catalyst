@@ -1,12 +1,22 @@
 # Catalyst testing
 
+## Version 1.2.1
+
+- All 21 local tests and 43 Android tests passed. Android lint reported 0 errors and 18 warnings, including 13 notices about newer tooling or dependencies.
+- Enabled code and resource shrinking for release builds. The signed APK went from 8,908,440 to 1,967,525 bytes. Both versions have the same signing certificate. Download size and elapsed installation time are different measures. Actual timing depends on the network, phone and Android security checks.
+- Installed the signed APK over v1.2.0 on a Pixel 7 Android 17 emulator. The existing five cards, five links, photo and named group remained available. Verified PNG export, a live link preview, the voice recording dialog and discard.
+- Tested a first idea on a new board, an autosaved idea sent to an existing board, linked copies, cleared drafts and preservation of the original connections. The database format is unchanged.
+- Confirmed [Add name](screenshots/add-name.png) above the map and added a display name from the [sharing preview](screenshots/share-preview.png). Verified the [GitHub invitation](screenshots/star-prompt.png), the exact repository target, permanent dismissal and three distinct later usage days with simulated dates.
+- Updater tests check cached downloads, corrupt files, retries, file size, digests, package identity, signing certificates and version checks. The emulator does not reproduce a physical phone’s Play Protect scan, microphone or haptics.
+- Verified the website at 11 viewport sizes including light and dark modes. The 15-image gallery, QR code, download links and creator button passed.
+
 ## Version 1.2.0
 
 - All 20 local tests and 38 Android tests passed. Debug and release APKs built successfully. Lint reported 0 errors and 5 warnings covering EXIF, backup configuration, resource qualifiers and a Canvas extension.
 - Installed the signed update over v1.1.4 on a disposable Pixel 7 emulator running Android 17. The signing certificates matched. The display name, photo, cluster, five cards and five threads remained. Exported the board as a PNG.
 - Started a second board with [quick capture](screenshots/quick.png) and added a [related idea](screenshots/related.png). Verified that Undo keeps both ideas, cancellation leaves no blank card and rapid navigation keeps the dock stable.
 - [Search](screenshots/search.png) returned matches from both boards. Tapping a match opened the right board and centered the card. A regression test covers short excerpts and the Android suite covers cross-board navigation.
-- Confirmed [dark mode](screenshots/dark.png) after a cold restart, checked the [inline GitHub invitation](screenshots/star-prompt.png) and compared the labeled profile with the [share preview](screenshots/share-preview.png). Board names and card titles were absent from the preview.
+- Confirmed [dark mode](screenshots/dark.png) after a cold restart, checked the [inline GitHub invitation](https://github.com/hirak8918/Catalyst/blob/v1.2.0/screenshots/star-prompt.png) and compared the labeled profile with the [share preview](screenshots/share-preview.png). Board names and card titles were absent from the preview.
 - Checked the live website link preview, opened the microphone prompt, watched the recording timer and discarded the recording. The emulator used software graphics and no audio input. Physical microphone quality, haptic feedback and TalkBack were outside this run.
 - Tested the local website at 11 viewport sizes from 320 to 1920 pixels wide, including dark mode. Verified all 13 screenshots loaded, touch and keyboard gallery navigation, the FAQ, creator link and the encoded APK address.
 

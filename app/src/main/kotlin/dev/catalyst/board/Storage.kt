@@ -219,7 +219,11 @@ class BoardStore(context: Context, name: String = "catalyst.db") : Closeable {
 
     suspend fun load(): Board = db.withTransaction { read(dao.active()) }
 
-    internal suspend fun workspace(id: Long? = null, create: String? = null): WorkspaceData = db.withTransaction {
+    internal suspend fun workspace(id: Long? = null, create: String? = null): WorkspaceData =
+        db.withTransaction { selectWorkspace(id, create) }
+            .also { writeTarget = if (it.summaries.isEmpty()) null else it.activeId }
+
+    private suspend fun selectWorkspace(id: Long?, create: String?): WorkspaceData {
         val rows = dao.boards().toMutableList()
         val selected = when {
             create != null -> {
@@ -232,7 +236,7 @@ class BoardStore(context: Context, name: String = "catalyst.db") : Closeable {
             }
             id != null -> rows.first { it.id == id }
             else -> rows.firstOrNull { it.active }
-        } ?: return@withTransaction WorkspaceData(1, Board(), emptyList())
+        } ?: return WorkspaceData(1, Board(), emptyList())
         if (create != null || id != null) dao.select(selected.id)
         // Never bring inactive note bodies or media into memory for the profile.
         val ideas = dao.mapIdeas(selected.id).groupBy({ it.boardId }, { it.idea })
@@ -240,8 +244,31 @@ class BoardStore(context: Context, name: String = "catalyst.db") : Closeable {
         val summaries = rows.map {
             BoardSummary(it.id, it.name, ideas[it.id].orEmpty(), links[it.id].orEmpty().toSet())
         }
-        WorkspaceData(selected.id, read(selected), summaries)
-    }.also { writeTarget = if (it.summaries.isEmpty()) null else it.activeId }
+        return WorkspaceData(selected.id, read(selected), summaries)
+    }
+
+    // Draft autosave may have already written a row on the source board. Relocate it
+    // atomically with the target selection so a failed write never loses the source.
+    internal suspend fun assignBoard(
+        draft: Idea, target: Long?, create: String?, moveFrom: Long?,
+    ): Pair<WorkspaceData, Idea> = db.withTransaction {
+        require((target == null) != (create == null))
+        if (moveFrom != null) {
+            require(moveFrom != target && draft.hasContent)
+            require(dao.links(moveFrom).none { it.a == draft.id || it.b == draft.id })
+            dao.delete(moveFrom, draft.id)
+        }
+        val data = selectWorkspace(target, create)
+        val board = data.board
+        val (x, y) = board.freeSpot()
+        val next = draft.copy(
+            id = (board.ideas.maxOfOrNull { it.id } ?: 0L) + 1,
+            x = x, y = y, updatedAt = System.currentTimeMillis(),
+        )
+        if (!next.hasContent) return@withTransaction data to next
+        save(data.activeId, next)
+        data.copy(board = board.copy(ideas = board.ideas + next)) to next
+    }.also { writeTarget = it.first.activeId }
 
     private suspend fun mutate(change: suspend (Long) -> Unit) {
         writeTarget = db.withTransaction {
