@@ -1,6 +1,6 @@
 # Catalyst
 
-**[Catalyst v1.2.1](https://github.com/hirak8918/Catalyst/releases/tag/v1.2.1)** · Android 8.0+ · MIT
+**[Catalyst v1.2.2](https://github.com/hirak8918/Catalyst/releases/tag/v1.2.2)** · Android 8.0+ · MIT
 
 [Visit the Catalyst website](https://hirak8918.github.io/Catalyst/) · [Download the Android APK](https://github.com/hirak8918/Catalyst/releases/latest/download/Catalyst.apk)
 
@@ -12,7 +12,14 @@ Catalyst is a local-first Android workspace for sudden ideas. Collect notes, pho
   <img src="screenshots/profile.png" width="32%" alt="Profile name, idea map and totals">
 </p>
 
-[Browse screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.2.1/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
+[Browse screenshots](screenshots/) · [Sample PNG export](https://github.com/hirak8918/Catalyst/releases/download/v1.2.2/board-export.png) · [Testing report](TESTING.md) · [Releases](https://github.com/hirak8918/Catalyst/releases)
+
+## What changed in 1.2.2
+
+- **Share card** opens a live preview. Catalyst creates the 1080 × 1260 PNG only when you tap **Share PNG**. You can edit the display name before sharing.
+- Canvas movement updates the card and thread layers independently of the rest of the workspace. Switching tabs keeps the dock in place.
+- The [first idea editor](screenshots/quick.png) puts Save at the top. The [board menu](screenshots/board-menu.png) explains what each export and restore action does.
+- [Search results](screenshots/search.png) group matches by board. Clearing a search returns focus to the input, and a failed search can be retried in place.
 
 ## Install and update
 
@@ -30,9 +37,9 @@ Open **Profile** and scroll to **Star Catalyst on GitHub**. After you connect id
 
 ## Get around
 
-- **Canvas** opens your active board. On an empty board, choose **Write an idea**, **Photo** or **Voice**. Use **Full editor** to add an optional title and color. Tap **+** above the dock to add another idea. Text and attachments save automatically. A photo or voice note can stand alone.
-- **Boards** lists recently edited boards first, with previews, idea counts and a **Current** marker. Tap **Create** to name a new one, or tap a board to switch to it.
-- **Profile** shows your totals and an interactive map. Pinch to zoom or tap a point to jump to a board or idea. Tap **Add name** above the map or in the sharing preview to put your name or handle on the card. Tap **Share card** to preview the image before choosing **Share PNG**. It stays on your device until you share the PNG. Clear the field and save to hide your name. The image includes your totals and graph, with no board names, idea titles, note text or attachments.
+- **Canvas** opens your active board. On an empty board, choose **Write an idea**, **Photo** or **Voice**. Tap **Save** to pin a thought. Use **Full editor** to add an optional title and color. Tap **+** above the dock to add another idea. Text and attachments save automatically. A photo or voice note can stand alone.
+- **Boards** lists recently edited boards first, with previews, idea counts and a **Current** marker. Tap **Create**, type a name and press **Done** on your keyboard or **Create** in the dialog. Tap any board to open it.
+- **Profile** shows your totals and an interactive map. Pinch to zoom or tap a point to jump to a board or idea. Tap **Add name** above the map or in the sharing preview to put your name or handle on the card. Your name stays on your device until you share the image. Clear the field and save to hide your name. The image includes your totals and graph, with no board names, idea titles, note text or attachments.
 - **Dark mode** in Profile overrides your phone’s theme. The setting persists across launches.
 
 ## Use the board

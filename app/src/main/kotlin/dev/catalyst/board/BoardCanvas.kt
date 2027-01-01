@@ -1,7 +1,6 @@
 package dev.catalyst.board
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -64,6 +63,7 @@ fun InvestigationBoard(
     onTap: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onHandled: () -> Unit = {},
+    camera: State<Camera> = rememberUpdatedState(board.camera),
 ) {
     // Bring a search match or a moved paper forward even in a perfectly aligned
     // stack. Use the same order for drawing and picking, without changing IDs.
@@ -75,7 +75,6 @@ fun InvestigationBoard(
     val updateCamera by rememberUpdatedState(onCamera)
     val move by rememberUpdatedState(onMove)
     val tap by rememberUpdatedState(onTap)
-    val camera = rememberUpdatedState(board.camera)
     val drag = remember { mutableStateOf<PaperDrag?>(null) }
     val lifted by remember { derivedStateOf { drag.value?.id } }
     var pressed by remember { mutableStateOf<Long?>(null) }
@@ -102,17 +101,17 @@ fun InvestigationBoard(
         front = action.targetId
         val target = action.destination(board.ideas, viewport)
         if (target != null) {
-            val from = board.camera
+            val from = camera.value
             navigation = scope.launch {
                 focused = action.targetId
-                animate(0f, 1f, animationSpec = tween(275, easing = FastOutSlowInEasing)) { t, _ ->
+                animate(0f, 1f, animationSpec = tween(245, easing = snap)) { t, _ ->
                     // Travel in screen space so a distant target never moves away during zoom.
                     val zoom = from.zoom * (target.zoom / from.zoom).pow(t)
                     val center = target.origin + (from.origin - target.origin) * ((1f - t) * from.zoom / zoom)
                     updateCamera(Camera(center.x, center.y, zoom))
                 }
                 updateCamera(target)
-                delay(1250)
+                if (action.targetId != null) delay(1250)
                 focused = null
             }
         }
@@ -127,14 +126,14 @@ fun InvestigationBoard(
                 customActions = listOf("Zoom in" to 1.5f, "Zoom out" to .67f).map { (label, factor) ->
                     CustomAccessibilityAction(label) {
                         stopNavigation()
-                        updateCamera(current.camera.transformed(Offset.Zero, Offset.Zero, factor))
+                        updateCamera(camera.value.transformed(Offset.Zero, Offset.Zero, factor))
                         true
                     }
                 }
             }
             .pointerInput(Unit) {
                 boardGestures(
-                    board = { current },
+                    board = { current.copy(camera = camera.value) },
                     onDown = { stopNavigation() },
                     onPress = { pressed = it },
                     onDrag = {
@@ -163,7 +162,7 @@ fun InvestigationBoard(
 
         // Recompose the set of papers only at viewport boundaries. Panning and
         // zooming within it only update the individual graphics layers.
-        val visible by remember(ordered, viewport) {
+        val visible by remember(ordered, camera, viewport) {
             derivedStateOf(structuralEqualityPolicy()) {
                 val cam = camera.value
                 val halfWidth = viewport.width / (2 * cam.zoom) + 110f
@@ -172,8 +171,17 @@ fun InvestigationBoard(
             }
         }
         // Use the apparent size of each card, independent of the size of the board.
-        val projectedWidth = PAPER_WIDTH * board.camera.zoom
-        if (projectedWidth < 56f) {
+        val detail by remember(camera) {
+            derivedStateOf {
+                val width = PAPER_WIDTH * camera.value.zoom
+                when {
+                    width < 56f -> PaperDetail.Miniature
+                    width < 108f -> PaperDetail.Compact
+                    else -> PaperDetail.Full
+                }
+            }
+        }
+        if (detail == PaperDetail.Miniature) {
             Miniatures(visible, camera, drag, source, anchor, neighbors, onTap, onMove)
         } else visible.forEach { idea ->
             key(idea.id) {
@@ -181,7 +189,7 @@ fun InvestigationBoard(
                     idea, camera, drag,
                     pressed = idea.id == pressed,
                     lifted = idea.id == lifted,
-                    compact = projectedWidth < 108f,
+                    compact = detail == PaperDetail.Compact,
                     highlighted = idea.id == anchor,
                     neighbor = idea.id in neighbors,
                     dimmed = anchor != null && idea.id != anchor && idea.id !in neighbors,
@@ -193,6 +201,8 @@ fun InvestigationBoard(
         }
     }
 }
+
+private enum class PaperDetail { Miniature, Compact, Full }
 
 @Composable
 private fun ProjectedPaper(

@@ -25,6 +25,38 @@ class BoardSwitchTest {
     }).around(ui)
 
     @Test
+    fun cameraChangesSkipWorkspaceRecompositionButPersistOnBoardSwitch() {
+        lateinit var model: BoardViewModel
+        var workspaceDraws = 0
+        ui.setContent {
+            model = viewModel { BoardViewModel(BoardStore(context, name), createSavedStateHandle()) }
+            model.content?.let { cards ->
+                androidx.compose.runtime.SideEffect { workspaceDraws++ }
+                InvestigationBoard(cards, null, model.action, model::camera, model::move, model::tap,
+                    camera = model.cameraState, onHandled = model::handled)
+            }
+        }
+        ui.waitUntil(10_000) { model.board != null }
+        ui.runOnIdle {
+            model.add()
+            model.change(model.draft!!.copy(title = "Signal"))
+            model.closeEditor()
+        }
+        val before = ui.runOnIdle { workspaceDraws }
+        val zoom = Camera(25f, -13f, .5f)
+        ui.runOnIdle { model.camera(zoom) }
+        ui.runOnIdle {
+            assertEquals(before, workspaceDraws)
+            assertEquals(zoom, model.board!!.camera)
+            model.createBoard("New")
+        }
+        ui.waitUntil(10_000) { !model.switching }
+        ui.runOnIdle { model.openBoard(1) }
+        ui.waitUntil(10_000) { !model.switching }
+        ui.runOnIdle { assertEquals(zoom, model.cameraState.value) }
+    }
+
+    @Test
     fun copyingLinkedIdeasPreservesTheGraphAndClearedDraftCannotTransfer() {
         lateinit var model: BoardViewModel
         ui.setContent {

@@ -70,9 +70,9 @@ internal enum class Mark(val commands: String) {
 }
 
 @Composable
-internal fun Symbol(mark: Mark, color: Color = LocalContentColor.current, size: Dp = 24.dp) {
+internal fun Symbol(mark: Mark, color: Color = LocalContentColor.current, size: Dp = 24.dp, modifier: Modifier = Modifier) {
     val path = remember(mark) { PathParser().parsePathString(mark.commands).toPath() }
-    Canvas(Modifier.size(size)) {
+    Canvas(modifier.size(size)) {
         scale(this.size.width / 24f, pivot = Offset.Zero) {
             drawPath(path, color, style = Stroke(2.1f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
@@ -86,13 +86,14 @@ internal fun Modifier.action(onClick: () -> Unit, enabled: Boolean = true): Modi
     val focused by source.collectIsFocusedAsState()
     val scale by animateFloatAsState(
         if (pressed) .96f else 1f,
-        tween(if (pressed) 75 else 140, easing = snap),
+        tween(if (pressed) 75 else 165, easing = snap),
         label = "Press",
     )
+    val opacity by animateFloatAsState(if (enabled) 1f else .45f, tween(160), label = "Enabled")
     return graphicsLayer {
         scaleX = scale
         scaleY = scale
-        alpha = if (enabled) 1f else .45f
+        alpha = opacity
     }.then(if (focused) Modifier.border(2.dp, Color(0xffed6744), RoundedCornerShape(4.dp)) else Modifier)
         .clickable(interactionSource = source, indication = null, role = Role.Button, enabled = enabled, onClick = onClick)
 }

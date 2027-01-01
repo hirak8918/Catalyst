@@ -2,9 +2,41 @@ package dev.catalyst.board
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+
+class ProfilePreviewTest {
+    @get:Rule val ui = createComposeRule()
+
+    @Test
+    fun openingAndCancellingPreviewNeverCreatesAPng() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = File(context.cacheDir, "profile")
+        fun exports() = directory.listFiles().orEmpty().map { it.name }.toSet()
+        val before = exports()
+        ui.setContent {
+            ProfilePage(emptyList(), {}, Modifier, rememberLazyListState(), false, {}, {},
+                inviteBlocked = false, showInvite = false, open = { _, _ -> })
+        }
+        repeat(2) {
+            ui.onNodeWithTag("shareProfile").performClick()
+            ui.onNodeWithTag("sharePreview").assertIsDisplayed()
+            ui.onNodeWithText("Cancel").performClick()
+            ui.waitForIdle()
+            assertEquals(before, exports())
+        }
+    }
+}
 
 class ProfileCardTest {
     @Test

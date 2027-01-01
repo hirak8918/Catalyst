@@ -2,12 +2,12 @@ package dev.catalyst.board
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
-import android.net.Uri
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.rememberScrollState
@@ -16,8 +16,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Button
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -51,6 +50,8 @@ import androidx.core.content.edit
 import androidx.core.graphics.withScale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -81,7 +82,9 @@ internal fun ProfilePage(boards: List<BoardSummary>, checkUpdates: () -> Unit, m
     }
     val card = remember(boards, context) { ProfileCard(context, boards) }
     var preview by rememberSaveable { mutableStateOf(false) }
-    if (preview && !editing) SharePreview(boards, name, edit = { editing = true }) { preview = false }
+    if (preview && !editing) key(card, name) {
+        SharePreview(card, boards, name, edit = { editing = true }) { preview = false }
+    }
     StarPrompt(blocked = !showInvite || inviteBlocked || editing || preview)
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
     val colors = MaterialTheme.colorScheme
@@ -204,35 +207,41 @@ private fun InteractiveMap(card: ProfileCard, name: String, open: (Long, Long?) 
 }
 
 @Composable
-private fun SharePreview(boards: List<BoardSummary>, name: String, edit: () -> Unit, close: () -> Unit) {
+private fun SharePreview(card: ProfileCard, boards: List<BoardSummary>, name: String, edit: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
-    var preview by remember { mutableStateOf<Pair<Uri, ImageBitmap>?>(null) }
+    val scope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(boards, name) {
-        try {
-            preview = withContext(Dispatchers.IO) {
-                val uri = profilePng(context, boards, name)
-                val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                uri to checkNotNull(bitmap).asImageBitmap()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            failed = true
-        }
+    val entrance = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        entrance.animateTo(1f, tween(180, easing = LinearOutSlowInEasing))
     }
-    AlertDialog(onDismissRequest = close, title = { Text("Share card") },
+    val dismiss = { scope.cancel(); close() }
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Share card") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(edit, Modifier.testTag("editShareName")) {
+                TextButton(edit, Modifier.testTag("editShareName"), enabled = !sharing) {
                     Symbol(if (name.isBlank()) Mark.Plus else Mark.Edit, size = 18.dp)
                     Spacer(Modifier.width(6.dp))
                     Text(if (name.isBlank()) "Add name" else "Edit name")
                 }
-                val bitmap = preview?.second
-                if (bitmap != null) Image(bitmap, "Shared profile card", Modifier.fillMaxWidth()
-                    .aspectRatio(CARD_W.toFloat() / CARD_H).testTag("sharePreview"))
-                else if (!failed) Text("Preparing card…")
+                // Reuse the map already laid out for Profile. Only the layer moves during entry.
+                Canvas(Modifier.fillMaxWidth().aspectRatio(CARD_W.toFloat() / CARD_H)
+                    .testTag("sharePreview").semantics { contentDescription = "Shared profile card" }
+                    .graphicsLayer {
+                        val progress = entrance.value
+                        clip = true
+                        scaleX = .965f + .035f * progress
+                        scaleY = scaleX
+                        alpha = .7f + .3f * progress
+                    }) {
+                    val scale = size.width / CARD_W
+                    drawIntoCanvas { canvas ->
+                        canvas.nativeCanvas.withScale(scale, scale, 0f, 0f) {
+                            card.drawShared(this, name)
+                        }
+                    }
+                }
                 if (failed) Text("Couldn’t share the card. Try again.", color = MaterialTheme.colorScheme.error)
                 Text(if (name.isBlank()) "Only your map and totals are shared. Board names and idea titles stay private."
                     else "Only your display name, map and totals are shared. Board names and idea titles stay private.")
@@ -240,16 +249,26 @@ private fun SharePreview(boards: List<BoardSummary>, name: String, edit: () -> U
         },
         confirmButton = {
             Button({
-                val uri = preview?.first ?: return@Button
-                try {
-                    val send = Intent(Intent.ACTION_SEND).setType("image/png")
-                        .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    context.startActivity(Intent.createChooser(send, "Share profile"))
-                    close()
-                } catch (_: RuntimeException) {
-                    failed = true
+                if (sharing) return@Button
+                sharing = true
+                failed = false
+                scope.launch {
+                    try {
+                        val uri = withContext(Dispatchers.IO) { profilePng(context, boards, name) }
+                        val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        context.startActivity(Intent.createChooser(send, "Share profile"))
+                        close()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        failed = true
+                        sharing = false
+                    }
                 }
-            }, Modifier.testTag("confirmShare"), enabled = preview != null) { Text("Share PNG") }
+            }, Modifier.testTag("confirmShare"), enabled = !sharing) {
+                Text(if (sharing) "Preparing…" else "Share PNG")
+            }
         },
-        dismissButton = { TextButton(close) { Text("Cancel") } })
+        dismissButton = { TextButton(dismiss) { Text("Cancel") } })
 }

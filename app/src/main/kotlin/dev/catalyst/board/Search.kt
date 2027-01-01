@@ -2,7 +2,7 @@ package dev.catalyst.board
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 internal data class SearchHit(val boardId: Long, val board: String, val ideaId: Long, val title: String, val detail: String)
 
@@ -59,9 +60,11 @@ internal fun IdeaSearch(model: BoardViewModel, allInitially: Boolean, onClose: (
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val term = query.trim()
-    var hits by remember(term, all) { mutableStateOf<List<SearchHit>?>(null) }
-    var failed by remember(term, all) { mutableStateOf(false) }
-    LaunchedEffect(term, all) {
+    var retry by remember { mutableIntStateOf(0) }
+    var hits by remember(term, all, retry) { mutableStateOf<List<SearchHit>?>(null) }
+    var failed by remember(term, all, retry) { mutableStateOf(false) }
+    var showProgress by remember(term, all, retry) { mutableStateOf(false) }
+    LaunchedEffect(term, all, retry) {
         try {
             hits = model.search(term, all)
         } catch (e: CancellationException) {
@@ -69,6 +72,12 @@ internal fun IdeaSearch(model: BoardViewModel, allInitially: Boolean, onClose: (
         } catch (_: Exception) {
             failed = true
         }
+    }
+    if (hits == null && !failed) LaunchedEffect(term, all, retry) {
+        // Most local searches resolve within one frame. Avoid a spoken loading
+        // announcement on every keystroke, while keeping slow searches visible.
+        delay(180)
+        showProgress = true
     }
     LaunchedEffect(Unit) {
         if (!allInitially) {
@@ -97,7 +106,11 @@ internal fun IdeaSearch(model: BoardViewModel, allInitially: Boolean, onClose: (
                         field()
                     }
                 })
-            if (query.isNotEmpty()) MarkButton(Mark.Close, "Clear", "clearSearch", { query = "" }, ink)
+            if (query.isNotEmpty()) MarkButton(Mark.Close, "Clear", "clearSearch", {
+                query = ""
+                focus.requestFocus()
+                keyboard?.show()
+            }, ink)
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (scope in listOf(false, true)) {
@@ -113,18 +126,24 @@ internal fun IdeaSearch(model: BoardViewModel, allInitially: Boolean, onClose: (
         }
         val results = hits
         if (results.isNullOrEmpty()) {
-            Text(when {
-                failed -> "Couldn’t read the boards. Reopen search to try again."
-                results == null -> "Searching…"
-                term.isEmpty() -> "No ideas yet."
-                else -> "No matching ideas."
-            }, Modifier.testTag("noResults").semantics { liveRegion = LiveRegionMode.Polite }.padding(12.dp), color = cream)
+            if (results != null || failed || showProgress) {
+                Text(when {
+                    failed -> "Couldn’t read the boards."
+                    results == null -> "Searching…"
+                    term.isEmpty() -> "No ideas yet."
+                    else -> "No matching ideas."
+                }, Modifier.testTag("noResults").semantics { liveRegion = LiveRegionMode.Polite }.padding(12.dp), color = cream)
+                if (failed) LabelButton("Try again", "retrySearch", { retry++ })
+            }
         } else key(term, all) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                items(results, key = { "${it.boardId}/${it.ideaId}" }) { hit ->
+                itemsIndexed(results, key = { _, hit -> "${hit.boardId}/${hit.ideaId}" }) { index, hit ->
                     val tag = if (hit.boardId == model.activeBoardId) "result${hit.ideaId}" else "result${hit.boardId}-${hit.ideaId}"
+                    if (index == 0 || results[index - 1].boardId != hit.boardId) {
+                        Text(hit.board, Modifier.padding(start = 12.dp, top = 12.dp).semantics { heading() },
+                            fontSize = 13.sp, color = cream.copy(.74f), fontWeight = FontWeight.SemiBold)
+                    }
                     Column(Modifier.fillMaxWidth().testTag(tag).action({ onPick(hit) }).padding(12.dp)) {
-                        Text(hit.board, fontSize = 13.sp, color = cream.copy(.74f))
                         Text(highlight(hit.title, term), color = cream, fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (hit.detail.isNotBlank()) Text(highlight(hit.detail, term), color = cream.copy(.86f),

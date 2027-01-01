@@ -5,6 +5,8 @@ import android.text.TextUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,16 +20,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun ClusterPicker(current: String?, names: List<String>, choose: (String?) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var input by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("cluster")
-        .action({ input = ""; editing = true }), verticalAlignment = Alignment.CenterVertically,
+        .action({ focus.clearFocus(); input = ""; editing = true }), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Symbol(Mark.Fit, cream.copy(.75f), 20.dp)
         Text(current?.let { "Group · $it" } ?: "Group on this board", color = cream.copy(.8f), modifier = Modifier.weight(1f),
@@ -39,6 +44,10 @@ internal fun ClusterPicker(current: String?, names: List<String>, choose: (Strin
         editing = false
         choose(name)
     }
+    fun assign() {
+        val name = input.trim()
+        if (name.isNotEmpty()) select(names.find { it.equals(name, true) } ?: name)
+    }
     AlertDialog(
         onDismissRequest = { editing = false },
         title = { Text("Group on this board") },
@@ -46,7 +55,9 @@ internal fun ClusterPicker(current: String?, names: List<String>, choose: (Strin
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Group related ideas in a named area on your board.")
                 OutlinedTextField(input, { if (it.length <= MAX_CLUSTER) input = it },
-                    Modifier.padding(vertical = 12.dp).testTag("clusterName"),
+                    Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("clusterName"),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { assign() }),
                     singleLine = true, label = { Text("New group name") })
                 names.forEach { name ->
                     TextButton({ select(name) }, Modifier.fillMaxWidth()) {
@@ -58,8 +69,8 @@ internal fun ClusterPicker(current: String?, names: List<String>, choose: (Strin
             }
         },
         confirmButton = {
-            TextButton(
-                { select(names.find { it.equals(input.trim(), true) } ?: input.trim()) },
+            Button(
+                { assign() },
                 Modifier.testTag("setCluster"), enabled = input.isNotBlank(),
             ) { Text("Assign") }
         },
@@ -91,10 +102,12 @@ internal fun ClusterRegions(ideas: List<Idea>, camera: State<Camera>, drag: Stat
             val bottom = members.maxOf { it.at().y } + PAPER_HEIGHT / 2 + 12
             val start = center + (Offset(left, top) - cam.origin) * unit
             val area = Size((right - left) * unit, (bottom - top) * unit)
+            if (start.x > size.width || start.y > size.height ||
+                start.x + area.width < 0f || start.y + area.height < 0f) return@forEach
             val radius = CornerRadius(20 * unit)
             drawRoundRect(foreground.copy(.065f), start, area, radius)
             drawRoundRect(foreground.copy(.22f), start, area, radius, style = Stroke(unit))
-            if (area.width < 42.dp.toPx()) return@forEach
+            if (area.width < 42.dp.toPx() || start.y + labelSpace < 0f) return@forEach
             val text = TextUtils.ellipsize(name, label, area.width - 32 * unit, TextUtils.TruncateAt.END)
             val baseline = start.y + (labelSpace - label.ascent() - label.descent()) / 2
             drawContext.canvas.nativeCanvas.drawText(text.toString(), start.x + 16 * unit, baseline, label)

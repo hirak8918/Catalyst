@@ -24,8 +24,18 @@ class BoardViewModel(
     private val store: BoardStore,
     private val state: SavedStateHandle,
 ) : ViewModel() {
-    var board by mutableStateOf<Board?>(null)
+    // The workspace observes card changes. Camera gestures only invalidate the
+    // canvas layers and visibility calculations, even during a long pinch.
+    internal var content by mutableStateOf<Board?>(null)
         private set
+    private val viewportCamera = mutableStateOf(Camera())
+    internal val cameraState: androidx.compose.runtime.State<Camera> get() = viewportCamera
+    var board: Board?
+        get() = content?.let { if (it.camera == viewportCamera.value) it else it.copy(camera = viewportCamera.value) }
+        private set(value) {
+            content = value
+            if (value != null) viewportCamera.value = value.camera
+        }
     var activeBoardId by mutableLongStateOf(1L)
         private set
     var switching by mutableStateOf(false)
@@ -35,7 +45,7 @@ class BoardViewModel(
 
     // The active board may have pending writes, so reflect its in-memory edits immediately.
     val boards: List<BoardSummary> by derivedStateOf {
-        val current = board ?: return@derivedStateOf emptyList()
+        val current = content ?: return@derivedStateOf emptyList()
         directory.map { summary ->
             if (summary.id != activeBoardId) summary else summary.copy(
                 ideas = current.ideas.map { MapIdea(it.id, it.displayName, it.color, it.cluster, it.x, it.y, it.updatedAt) },
@@ -179,10 +189,8 @@ class BoardViewModel(
     }
 
     fun camera(next: Camera) {
-        if (busy || switching || directory.isEmpty()) return
-        val current = board ?: return
-        if (next == current.camera) return
-        board = current.copy(camera = next)
+        if (busy || switching || directory.isEmpty() || content == null || viewportCamera.value == next) return
+        viewportCamera.value = next
         cameraJob?.cancel()
         cameraJob = viewModelScope.launch {
             delay(150)
@@ -191,8 +199,8 @@ class BoardViewModel(
     }
 
     private fun saveCamera() {
-        val next = board?.camera ?: return
-        if (next != lastCamera) {
+        val next = viewportCamera.value
+        if (content != null && next != lastCamera) {
             lastCamera = next
             enqueue { store.saveCamera(next) }
         }
@@ -212,13 +220,13 @@ class BoardViewModel(
         get() {
             val note = draft ?: return false
             return !isNew || (note.hasContent && (relatedTo != null ||
-                board?.links?.any { it.a == note.id || it.b == note.id } == true))
+                content?.links?.any { it.a == note.id || it.b == note.id } == true))
         }
 
     internal val canChooseBoard: Boolean
         get() {
             val note = draft ?: return false
-            return note.hasContent || (isNew && board?.ideas?.none { it.id == note.id } == true)
+            return note.hasContent || (isNew && content?.ideas?.none { it.id == note.id } == true)
         }
 
     internal fun chooseBoard(target: Long?, create: String?) {

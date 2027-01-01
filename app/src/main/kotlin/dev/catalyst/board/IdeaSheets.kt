@@ -1,7 +1,9 @@
 package dev.catalyst.board
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +22,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -32,9 +36,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,9 +61,8 @@ internal fun Sheet(label: String, onClose: () -> Unit, content: @Composable Colu
         Column(
             Modifier.widthIn(max = 620.dp).fillMaxSize()
                 .graphicsLayer {
-                    scaleX = .965f + .035f * reveal.value
-                    scaleY = scaleX
-                    alpha = reveal.value
+                    translationY = 12.dp.toPx() * (1f - reveal.value)
+                    alpha = .55f + .45f * reveal.value
                 }
                 .padding(horizontal = 14.dp),
             content = content,
@@ -74,7 +75,6 @@ private val headingStyle = TextStyle(
     fontWeight = FontWeight.Bold,
     fontSize = 23.sp,
     lineHeight = 29.sp,
-    letterSpacing = .7.sp,
     color = cream,
 )
 
@@ -110,7 +110,7 @@ internal fun IdeaEditor(
         ) {
             MarkButton(Mark.Back, "Back to board", "closeEditor", onClose)
             Text(
-                label.uppercase(),
+                label,
                 Modifier.weight(1f).padding(end = 8.dp).semantics { heading() },
                 style = headingStyle,
             )
@@ -153,7 +153,7 @@ internal fun IdeaEditor(
                 if (linked.isNotEmpty()) {
                     item {
                         Text(
-                            "CONNECTED IDEAS",
+                            "Connected ideas",
                             Modifier.padding(top = if (compact) 12.dp else 24.dp, bottom = 8.dp).semantics { heading() },
                             style = headingStyle.copy(fontSize = 18.sp, lineHeight = 23.sp),
                         )
@@ -189,8 +189,12 @@ private fun EditorPaper(idea: Idea, focusBody: Boolean, compact: Boolean, onChan
             keyboard?.show()
         }
     }
+    val paper by animateColorAsState(paperColors[idea.color], tween(190), label = "Paper color")
     Column(
-        Modifier.fillMaxWidth().paper(paperColors[idea.color])
+        Modifier.fillMaxWidth()
+            // Only repaint the surface during color changes, keeping text layout stable.
+            .drawBehind { drawRoundRect(paper, cornerRadius = CornerRadius(14.dp.toPx())) }
+            .border(1.dp, ink.copy(.16f), RoundedCornerShape(14.dp))
             .padding(start = 18.dp, end = 18.dp, top = if (compact) 8.dp else 16.dp, bottom = 8.dp),
     ) {
         val titleStyle = TextStyle(color = ink, fontFamily = catalystFont, fontWeight = FontWeight.SemiBold, fontSize = 25.sp, lineHeight = 30.sp)
@@ -264,6 +268,7 @@ private fun PaperSwatches(current: Int, onChoose: (Int) -> Unit) {
     ) {
         paperColors.forEachIndexed { index, color ->
             val checked = current == index
+            val selection by animateFloatAsState(if (checked) 1f else 0f, tween(170), label = "Paper selection")
             Box(
                 Modifier.size(48.dp).testTag("color$index")
                     .semantics {
@@ -280,11 +285,14 @@ private fun PaperSwatches(current: Int, onChoose: (Int) -> Unit) {
             ) {
                 val shape = RoundedCornerShape(50)
                 Box(
-                    Modifier.size(31.dp).background(color, shape)
+                    Modifier.size(31.dp).graphicsLayer {
+                        scaleX = 1f + selection * .12f
+                        scaleY = scaleX
+                    }.background(color, shape)
                         .border(if (checked) 2.dp else 1.dp, ink.copy(if (checked) 1f else .5f), shape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (checked) Symbol(Mark.Check, ink, 20.dp)
+                    Symbol(Mark.Check, ink, 20.dp, Modifier.graphicsLayer { alpha = selection })
                 }
             }
         }
@@ -317,12 +325,10 @@ private fun DeleteConfirmation(onCancel: () -> Unit, onDelete: () -> Unit) {
 private fun IdeaRow(
     idea: Idea,
     onClick: () -> Unit,
-    onRemove: (() -> Unit)? = null,
-    term: String = "",
+    onRemove: () -> Unit,
 ) {
     val name = idea.displayName.take(MAX_TITLE)
     val snippet = if (idea.title.isBlank()) "" else idea.body.take(120)
-    val match = name.indexOf(term, ignoreCase = true)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).testTag("result${idea.id}").action(onClick)
@@ -336,12 +342,7 @@ private fun IdeaRow(
             )
             Column(Modifier.weight(1f)) {
                 Text(
-                    buildAnnotatedString {
-                        append(name)
-                        if (match >= 0 && term.isNotEmpty()) {
-                            addStyle(SpanStyle(color = signal), match, match + term.length)
-                        }
-                    },
+                    name,
                     color = cream,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 18.sp,
@@ -358,11 +359,8 @@ private fun IdeaRow(
                     )
                 }
             }
-            if (onRemove == null) Symbol(Mark.Next, cream, 19.dp)
         }
-        if (onRemove != null) {
-            MarkButton(Mark.Close, "Remove connection to $name", "remove${idea.id}", onRemove)
-        }
+        MarkButton(Mark.Close, "Remove connection to $name", "remove${idea.id}", onRemove)
     }
     HorizontalDivider(color = cream.copy(.2f))
 }

@@ -1,6 +1,11 @@
 package dev.catalyst.board
 
 import android.os.Bundle
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.SideEffect
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Row
@@ -47,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -83,7 +89,7 @@ fun CatalystApp(model: BoardViewModel) {
         Box(Modifier.fillMaxSize()) {
             BoardSurface()
             val updater: UpdateViewModel = viewModel()
-            val board = model.board
+            val board = model.content
             if (board != null) {
                 Workspace(model, board, updater, dark) {
                     dark = !dark
@@ -130,64 +136,82 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
     BackHandler(enabled = source != null && !covered) { model.finishConnecting() }
     val boardScroll = rememberLazyGridState()
     val profileScroll = rememberLazyListState()
+    // Keep one active page and a stationary dock. A rapid switch abandons
+    // the previous motion without retaining its map, input handlers or dialogs.
+    var previousPage by remember { mutableStateOf(page) }
+    val direction = remember(page) { page.ordinal.compareTo(previousPage.ordinal) }
+    SideEffect { previousPage = page }
+    val layoutDirection = LocalLayoutDirection.current
+    val arrival = remember(page) { Animatable(if (direction == 0) 1f else 0f) }
+    LaunchedEffect(page) {
+        if (arrival.value < 1f) arrival.animateTo(1f, tween(190, easing = snap))
+    }
     Column(
         Modifier.fillMaxSize()
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
             .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (model.switching) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else when (page) {
-            Page.Boards -> BoardsPage(model.boards, model.activeBoardId, Modifier.weight(1f), boardScroll,
-                create = { model.createBoard(it); page = Page.Canvas },
-                open = { model.openBoard(it); page = Page.Canvas })
-            Page.Profile -> ProfilePage(model.boards, updater::check, Modifier.weight(1f), profileScroll,
-                dark, toggleDark, findIdea = { searching = true },
-                inviteBlocked = covered || model.busy || model.error != null || updater.status != null,
-                showInvite = model.boards.any { it.links.isNotEmpty() } || prefs.getBoolean("exportedBoard", false)) { id, idea ->
-                model.openBoard(id, idea)
-                page = Page.Canvas
-            }
-            Page.Canvas -> {
-                BoardHeader(model.activeBoardName,
-                    onSearch = { searching = true }, onOverview = model::overview,
-                    onMenu = { model.finishConnecting(); menu = true })
-                Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged {
-                    model.viewport(it.width / density, it.height / density)
-                }) {
-                    if (board.ideas.isEmpty()) {
-                        EmptyBoard(onAdd = { quick = it == Capture.Text; capture = it; model.add() })
-                    } else key(model.generation) {
-                        InvestigationBoard(
-                            board, source?.id, model.action, model::camera, model::move,
-                            onTap = { id ->
-                                val before = model.board?.links
-                                model.tap(id)
-                                if (before !== model.board?.links) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                            onHandled = model::handled,
-                        )
-                    }
+        Column(Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+            val remaining = 1f - arrival.value
+            alpha = 1f - .48f * remaining
+            val sign = if (layoutDirection == LayoutDirection.Rtl) -direction else direction
+            translationX = sign * 14.dp.toPx() * remaining
+        }, horizontalAlignment = Alignment.CenterHorizontally) {
+            if (model.switching) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else when (page) {
+                Page.Boards -> BoardsPage(model.boards, model.activeBoardId, Modifier.weight(1f), boardScroll,
+                    create = { model.createBoard(it); page = Page.Canvas },
+                    open = { model.openBoard(it); page = Page.Canvas })
+                Page.Profile -> ProfilePage(model.boards, updater::check, Modifier.weight(1f), profileScroll,
+                    dark, toggleDark, findIdea = { searching = true },
+                    inviteBlocked = covered || model.busy || model.error != null || updater.status != null,
+                    showInvite = model.boards.any { it.links.isNotEmpty() } || prefs.getBoolean("exportedBoard", false)) { id, idea ->
+                    model.openBoard(id, idea)
+                    page = Page.Canvas
                 }
-                if (source == null) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) {
-                            board.ideas.singleOrNull()?.let { only ->
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Hold to move · Pinch to zoom", style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onBackground.copy(.76f))
-                                    LabelButton("Related idea", "relatedIdea", { model.addRelated(only.id) },
-                                        Mark.Connect, !model.busy, MaterialTheme.colorScheme.onBackground,
-                                        MaterialTheme.colorScheme.background)
+                Page.Canvas -> {
+                    BoardHeader(model.activeBoardName,
+                        onSearch = { searching = true }, onOverview = model::overview,
+                        onMenu = { model.finishConnecting(); menu = true })
+                    Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged {
+                        model.viewport(it.width / density, it.height / density)
+                    }) {
+                        if (board.ideas.isEmpty()) {
+                            EmptyBoard(onAdd = { quick = it == Capture.Text; capture = it; model.add() })
+                        } else key(model.generation) {
+                            InvestigationBoard(
+                                board, source?.id, model.action, model::camera, model::move,
+                                onTap = { id ->
+                                    val before = model.board?.links
+                                    model.tap(id)
+                                    if (before !== model.board?.links) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                                onHandled = model::handled,
+                                camera = model.cameraState,
+                            )
+                        }
+                    }
+                    if (source == null) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(1f)) {
+                                board.ideas.singleOrNull()?.let { only ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Hold to move · Pinch to zoom", style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onBackground.copy(.76f))
+                                        LabelButton("Related idea", "relatedIdea", { model.addRelated(only.id) },
+                                            Mark.Connect, !model.busy, MaterialTheme.colorScheme.onBackground,
+                                            MaterialTheme.colorScheme.background)
+                                    }
                                 }
                             }
+                            AddIdeaButton(!model.busy, model::add)
                         }
-                        AddIdeaButton(!model.busy, model::add)
                     }
                 }
             }
@@ -253,13 +277,18 @@ private fun Workspace(model: BoardViewModel, board: Board, updater: UpdateViewMo
     val last = model.lastConnection
     if (last != null && !covered && !menu && page == Page.Canvas && !model.busy) {
         val accessibility = LocalAccessibilityManager.current
+        val notice = remember(last) { Animatable(0f) }
+        LaunchedEffect(notice) { notice.animateTo(1f, tween(165, easing = snap)) }
         LaunchedEffect(last) {
             delay(accessibility?.calculateRecommendedTimeoutMillis(5000L, containsText = true, containsControls = true) ?: 5000L)
             model.clearUndo()
         }
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(horizontal = 16.dp, vertical = 68.dp),
             contentAlignment = Alignment.TopCenter) {
-            Snackbar(action = {
+            Snackbar(modifier = Modifier.graphicsLayer {
+                alpha = notice.value
+                translationY = -10.dp.toPx() * (1f - notice.value)
+            }, action = {
                 TextButton(onClick = model::undoConnection, modifier = Modifier.testTag("undoLink")) {
                     Text("Undo", color = MaterialTheme.colorScheme.inversePrimary)
                 }

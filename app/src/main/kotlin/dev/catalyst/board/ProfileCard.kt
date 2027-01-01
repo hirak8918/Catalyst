@@ -16,6 +16,11 @@ import java.io.File
 internal const val CARD_W = 1080
 internal const val CARD_H = 1260
 
+// All cards use the same dot grid, independent of zoom and board contents.
+private val grid = FloatArray(28 * 22 * 2) { i ->
+    if (i % 2 == 0) 44f + (i / 2 % 28) * 36 else 184f + (i / 2 / 28) * 36
+}
+
 internal data class MapView(val zoom: Float = 1f, val pan: Offset = Offset.Zero) {
     fun project(position: Offset) = Offset(540f, 543f) + pan +
         Offset((position.x - .5f) * 920, (position.y - .5f) * 694) * zoom
@@ -42,6 +47,9 @@ internal class ProfileCard(context: Context, boards: List<BoardSummary>) {
     private val accent = signal.toArgb()
 
     // Only the chosen display name is public. Board and idea labels stay in the app.
+    fun drawShared(canvas: Canvas, displayName: String) =
+        draw(canvas, labels = false, displayName = displayName)
+
     fun draw(canvas: Canvas, labels: Boolean, displayName: String, view: MapView = MapView()) {
         canvas.drawColor(ink.toArgb())
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face }
@@ -67,7 +75,10 @@ internal class ProfileCard(context: Context, boards: List<BoardSummary>) {
         p.color = accent
         canvas.drawCircle(998f, 96f, 17f, p)
         p.color = 0x35ffffff
-        for (x in 44..1040 step 36) for (y in 184..942 step 36) canvas.drawCircle(x.toFloat(), y.toFloat(), 2f, p)
+        p.strokeWidth = 4f
+        p.strokeCap = Paint.Cap.ROUND
+        canvas.drawPoints(grid, p)
+        p.strokeCap = Paint.Cap.BUTT
         if (graph.points.isEmpty()) {
             p.textAlign = Paint.Align.CENTER
             text("No boards yet", 540f, 568f, 48f)
@@ -144,10 +155,13 @@ internal fun profilePng(context: Context, boards: List<BoardSummary>, displayNam
     val file = File.createTempFile("Catalyst-", ".png", dir)
     val bitmap = createBitmap(CARD_W, CARD_H)
     try {
-        ProfileCard(context, boards).draw(Canvas(bitmap), labels = false, displayName = displayName)
+        ProfileCard(context, boards).drawShared(Canvas(bitmap), displayName)
         file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        return FileProvider.getUriForFile(context, context.packageName + ".files", file)
+    } catch (e: Exception) {
+        file.delete()
+        throw e
     } finally {
         bitmap.recycle()
     }
-    return FileProvider.getUriForFile(context, context.packageName + ".files", file)
 }

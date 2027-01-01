@@ -46,24 +46,26 @@ class BoardCanvasLoadTest {
             scenario.onActivity { activity ->
                 activity.setContent {
                     var board by remember { mutableStateOf(Board()) }
+                    val camera = remember { mutableStateOf(Camera()) }
                     CatalystTheme {
                         BoardSurface()
-                        InvestigationBoard(board, null, null, {}, { _, _, _ -> }, {})
+                        InvestigationBoard(board, null, null, {}, { _, _, _ -> }, {}, camera = camera)
                     }
                     LaunchedEffect(Unit) {
                         for (count in listOf(10, 50, 100, 500)) {
                             val data = connectedBoard(count)
                             val overview = BoardAction(0, null).destination(data.ideas, Size(400f, 690f))!!
-                            board = data.copy(camera = overview)
+                            board = data
+                            camera.value = overview
                             repeat(10) { withFrameNanos { } }
                             val intervals = LongArray(60)
                             var previous = withFrameNanos { it }
                             for (i in intervals.indices) {
                                 val wave = sin(i * PI / 30).toFloat()
-                                board = data.copy(camera = overview.copy(
+                                camera.value = overview.copy(
                                     x = overview.x + 20 * wave / overview.zoom,
                                     zoom = overview.zoom * (1f + .18f * wave),
-                                ))
+                                )
                                 val now = withFrameNanos { it }
                                 intervals[i] = now - previous
                                 previous = now

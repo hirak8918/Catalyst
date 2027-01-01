@@ -1,5 +1,14 @@
 # Catalyst testing
 
+## Version 1.2.2
+
+- All 21 local tests and 45 Android tests passed. Lint reported 0 errors and 19 warnings, including 13 dependency and tooling notices and a new Compose parameter ordering warning.
+- Installed the signed 1,983,909-byte APK over v1.2.1 on a Pixel 7 Android 17 emulator. Both releases use the same signing certificate. The five ideas, five connections, photo, group and profile name remained available. Tested the board PNG export, Android share sheet, live link preview, voice recording and discard, dark mode, and creating a second board with linked ideas.
+- Recorded five openings of **Share card** on each signed release with the same five-idea board. The median interval from visible dialog dimming to the first visible card fell from **507 ms** (525, 251, 413, 518, 507) to **13 ms** (23, 13, 9, 29, 5). These are frame-based estimates of the visible delay inside the dialog. They exclude time before the dialog appears. Recording overhead, frame rate and software rendering limit precision. Physical devices will vary.
+- A new test opens and cancels the preview twice and checks that no PNG appears in the cache. Export tests verify 1080 × 1260 dimensions, optional display name and identical PNG content after changing private idea titles and board names.
+- A new canvas test checks that camera changes skip workspace recomposition and that switching boards preserves the camera. The emulator cannot validate physical microphone quality, haptics or Play Protect timing.
+- Verified the website in Chromium at 11 viewport sizes. All 15 gallery images loaded. Tested swipe, keyboard navigation, download links, the QR code and the creator button.
+
 ## Version 1.2.1
 
 - All 21 local tests and 43 Android tests passed. Android lint reported 0 errors and 18 warnings, including 13 notices about newer tooling or dependencies.
